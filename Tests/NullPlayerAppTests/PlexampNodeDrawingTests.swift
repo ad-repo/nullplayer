@@ -191,9 +191,22 @@ final class PlexampNodeDrawingTests: XCTestCase {
     func testANumberWrittenAsWordsIsItsNumber() throws {
         let stage = PlexampSkinStage(skin: try skin(["type": "box", "fill": "#ff0000", "opacity": "0.0", "style": ["width": 40, "height": 20]]))
         XCTAssertEqual(try pixel(XCTUnwrap(stage.frame(window: window, pixelRatio: 1)), 20, 10)[0], 0)
-        XCTAssertEqual(PlexampMotion.mix(.string("0.0"), .string("1.0"), 0.25), .float(0.25), "and eases as one")
+    }
+
+    /// It eases as that number too, from a 0 as well, which the words themselves compare equal to.
+    func testANumberWrittenAsWordsEases() {
+        for from in [PlexampValue.float(0), .string("0.0"), .void] {
+            let motion = PlexampMotion(), key = PlexampMotion.Key(node: ObjectIdentifier(motion), entry: 0, property: "opacity")
+            func at(_ now: Double, _ target: PlexampValue) -> Double {
+                motion.beginFrame(now: now)
+                return motion.ease(key, to: target, seconds: 1, curve: .linear).number
+            }
+            XCTAssertEqual(at(0, from), 0)
+            XCTAssertEqual(at(1, .string("1.0")), 0, "it starts where it was drawn")
+            XCTAssertEqual(at(1.25, .string("1.0")), 0.25, accuracy: 1e-9)
+            XCTAssertEqual(at(2, .string("1.0")), 1)
+        }
         XCTAssertEqual(PlexampMotion.mix(.string("left"), .string("right"), 0.25), .string("left"))
-        XCTAssertEqual(PlexampMotion.mix(.float(1), .void, 0.25), .float(0.75), "nothing is eased to as 0")
     }
 
     /// Hard Bop's title lines are 6000 points wide and turned: at 3x the flat picture is past the 16,384 pixels a side

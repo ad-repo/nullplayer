@@ -99,6 +99,7 @@ extension AIMPSkinLayout {
                 } else if input.rightClick != nil, !placed.disabled {
                     var face = AIMPSkinTarget(control: control.id, name: name, kind: .face, rect: placed.rect)
                     face.rightClick = control.rightClick
+                    face.isLabel = control.kind.key?.role == .textDisplay
                     targets += placed.cut.map { Self.clipped([face], to: $0) } ?? [face]
                 }
             }

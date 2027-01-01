@@ -76,6 +76,27 @@ final class AIMPSkinDataflowTests: XCTestCase {
         XCTAssertEqual(host.pin("prvPlayerState", "action"), 1, "paused, the pin in either case")
     }
 
+    /// A commutator's input with nothing bound to it reads 0: Luminescence's playlist backing shows by
+    /// `Value1 = Value2 =Value3`, no `Value1` bound (#1383).
+    func testACommutatorsUnboundInputReadsZero() throws {
+        let schema = """
+        <schema><providers><provider name="A" class="LogicalOperatorCounter"/><provider name="B" class="LogicalOperatorCounter"/>
+          <provider name="Tab" class="LogicalOperatorCommutator"><properties><property name="Bindings">
+            <link Source="A" SourcePin="Position" TargetPin="Value2"/><link Source="B" SourcePin="Position" TargetPin="Value3"/>
+          </property><property name="Expression" value="Value1 = Value2 =Value3"/></properties></provider>
+        </providers></schema>
+        """
+        let skin = try AIMPTestProject.skin([("AIMPMainForm.xml", Data(#"<form name="AIMPMainForm"/>"#.utf8)), ("Schema.xml", Data(schema.utf8))])
+        func shown(equalizer: Int, playlist: Int) -> Double? {
+            var state = AIMPSkinState()
+            (state.script["A"].counter, state.script["B"].counter) = (equalizer, playlist)
+            return AIMPSkinDataflow(skin: skin, host: AIMPSkinHostState(player: .probe), state: state).value("Tab", "Result")
+        }
+        XCTAssertEqual(shown(equalizer: 0, playlist: 1), 1)
+        XCTAssertEqual(shown(equalizer: 1, playlist: 0), 1)
+        XCTAssertEqual(shown(equalizer: 0, playlist: 0), 0)
+    }
+
     /// A concatenator triggers on its inputs as they are: (1, 0) and (0, 1000) are different texts.
     /// One reading another reads its text, and triggers on its inputs.
     func testConcatenatorTriggersOnItsInputs() throws {

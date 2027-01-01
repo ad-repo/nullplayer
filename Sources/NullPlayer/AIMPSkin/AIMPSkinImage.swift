@@ -110,8 +110,12 @@ struct AIMPSkinImage: Sendable {
     /// draws its hover glyph its own size in a 634-px key). At most one of `stretchColumns` and
     /// `stretchRows` is set: columns fit across a frame, rows do not. Only a picture that names no
     /// margins has rows; one that does is stretched whole (`margins`, read as none where spans are
-    /// on), though AIMP 5.40 stretches a centred one only down its rect (backlog row 118).
+    /// on), a centred one only down its rect (`stretchesDownWhole`).
     let stretchRows: StretchColumns?
+    /// A centred picture that names margins and spans that fit only down it: AIMP 5.40 draws it its own
+    /// width at its rect's left, stretched whole down it (a synthetic 12×60 picture in a 30×150 panel,
+    /// A187; J.R ThunderStorm's right frame, 14×125 rows down the length of its playlist).
+    let stretchesDownWhole: Bool
     /// Its columns repeat their pixels across their room rather than stretch: an `ACLIMG32` picture
     /// whose `layt` fill stretches and whose `draw` fill tiles, as AIMP 5.40 draws a synthetic one
     /// (row 115) and GPbasic's `MainClient.Texture` is written, or a tiled `.acs3` one (Trident 4's
@@ -256,8 +260,9 @@ struct AIMPSkinImage: Sendable {
         // frame by them).
         let frameWidth = layout.stacked ? width : width / max(1, layout.frames)
         stretchColumns = layout.columns.flatMap { $0.right.upperBound <= frameWidth ? $0 : nil }
-        stretchRows = layout.margins == Margins()
-            ? layout.columns.flatMap { $0.right.upperBound > frameWidth && $0.right.upperBound <= height ? $0 : nil } : nil
+        let rows = layout.columns.flatMap { $0.right.upperBound > frameWidth && $0.right.upperBound <= height ? $0 : nil }
+        stretchRows = layout.margins == Margins() ? rows : nil
+        stretchesDownWhole = rows != nil && layout.margins != Margins() && layout.fill == .center
         tilesSpans = layout.tilesSpans
         namedHitFrame = layout.namedHitFrame.flatMap { (0..<max(1, layout.frames)).contains($0) ? $0 : nil }
         pixels = source.map { AIMPSkinPixels(width: width, height: height, frameCount: max(1, layout.frames), stacked: layout.stacked, source: $0) }

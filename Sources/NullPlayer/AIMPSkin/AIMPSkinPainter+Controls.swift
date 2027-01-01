@@ -29,14 +29,20 @@ extension AIMPSkinPainter {
     private static func ownSizeRect(_ control: AIMPSkinControl, image: AIMPSkinImage?, in rect: CGRect) -> CGRect? {
         guard let image, image.fill == .stretch, image.margins == .init(), image.drawnStretch == nil,
               image.frameSize.width > rect.width, image.frameSize.height > rect.height else { return nil }
-        let size = image.frameSize, a = control.placement?.anchors ?? [1, 1, 0, 0]
-        func grown(_ near: Bool, _ far: Bool, _ low: CGFloat, _ mid: CGFloat, _ high: CGFloat, _ length: CGFloat) -> CGFloat {
+        return grown(control, to: image.frameSize, in: rect)
+    }
+
+    /// `rect` grown to `size` away from the sides `control` is anchored to, about its middle with none.
+    static func grown(_ control: AIMPSkinControl, to size: CGSize, in rect: CGRect) -> CGRect {
+        let a = control.placement?.anchors ?? [1, 1, 0, 0]
+        func axis(_ near: Bool, _ far: Bool, _ low: CGFloat, _ mid: CGFloat, _ high: CGFloat, _ length: CGFloat) -> CGFloat {
             near && !far ? low : far && !near ? high - length : (mid - length / 2).rounded(.down)
         }
-        let x = grown(a.count > 2 && a[0] != 0, a.count > 2 && a[2] != 0, rect.minX, rect.midX, rect.maxX, size.width)
-        let y = grown(a.count > 3 && a[1] != 0, a.count > 3 && a[3] != 0, rect.minY, rect.midY, rect.maxY, size.height)
+        let x = axis(a.count > 2 && a[0] != 0, a.count > 2 && a[2] != 0, rect.minX, rect.midX, rect.maxX, size.width)
+        let y = axis(a.count > 3 && a[1] != 0, a.count > 3 && a[3] != 0, rect.minY, rect.midY, rect.maxY, size.height)
         return CGRect(x: x, y: y, width: size.width, height: size.height)
     }
+
     /// Where a key's picture is drawn within `rect`: its centred glyph at the left when `glyphFirst`,
     /// else its own size (`ownSizeRect`), else `rect`. A key's cover is drawn here too, so it lands
     /// where its picture does.
@@ -134,6 +140,20 @@ extension AIMPSkinPainter {
     /// timer eight).
     static let mostPlaces = 64
 
+    /// The glyphs a time display is wide: its `Digits`, else `MM:SS`.
+    static func timePlaces(_ digits: AIMPControlClass.Digits) -> Int { min(max(0, digits.places ?? 5), mostPlaces) }
+
+    /// Where a time display goes: as wide as its glyphs when its `Size` is narrower, whichever side it
+    /// is anchored to staying put. AIMP 5.40 keeps Luminescence's and Kvadro's clocks (one digit wide,
+    /// anchored right) inside their frames and centres Magmatic 2's.
+    static func timeRect(_ control: AIMPSkinControl, _ digits: AIMPControlClass.Digits, image: AIMPSkinImage?, in rect: CGRect) -> CGRect {
+        guard let glyph = image?.frameSize.width else { return rect }
+        let places = CGFloat(timePlaces(digits)), indent = CGFloat(digits.indent)
+        let width = places * (glyph + indent) - indent
+        guard rect.width > 0, width > rect.width else { return rect }
+        return grown(control, to: CGSize(width: width, height: rect.height), in: rect)
+    }
+
     /// A 13-frame strip: digits 0–9, then the separator, the minus and a blank. `Digits` places show
     /// the seconds as [-]MM:SS, right-aligned, `IndentBetweenDigits` apart (Denon's -4 packs six 20-px
     /// glyphs into its 100-px box).
@@ -143,7 +163,7 @@ extension AIMPSkinPainter {
         let text = (digits.places ?? 0) >= 8
             ? String(format: "%02d:%02d:%02d", (seconds / 3600) % 100, (seconds / 60) % 60, seconds % 60)
             : String(format: "%02d:%02d", (seconds / 60) % 100, seconds % 60)
-        let places = min(max(0, digits.places ?? text.count), Self.mostPlaces)
+        let places = Self.timePlaces(digits)
         let glyphs = Array(String(repeating: " ", count: max(0, places - text.count)) + text)
         let size = image.frameSize
         paintCells(image, Self.strip(size: size, from: rect.minX, step: size.width + CGFloat(digits.indent), y: rect.minY, count: glyphs.count)) {

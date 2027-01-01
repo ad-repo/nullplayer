@@ -4,7 +4,7 @@ The only backlog for the AIMP skin family. Read `skills/aimp-skin-guide/SKILL.md
 anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 - **Open rows** keep their number for life (code, tests and docs cite them); the next free one is
-  **207**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
+  **210**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
 - **Done** rows are numbered `A<n>` in the order they landed and moved, verbatim, to
   [`docs/aimp/backlog-archive.md`](../docs/aimp/backlog-archive.md) in the change that closes them;
   the next free `A` number is kept there.
@@ -13,7 +13,7 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
   NullPlayer both playing `tone60.wav` over the 797-skin corpus (`AIMPOracle/pairs/2026-12-11-corpus`,
   `reference/harness.md` § *Pairing AIMP with NullPlayer*); *OCR*: Vision text over those captures, a
   floor; PR #1027's review findings: `docs/aimp/pr-1027-review/findings/`.
-- **Wine shot list.** Rows whose next step is only an AIMP 5.40 capture under Wine: 190, 203. Batch them into one Wine run
+- **Wine shot list.** Rows whose next step is only an AIMP 5.40 capture under Wine: 190, 203, 209. Batch them into one Wine run
   (input reaches Wine only while the Mac is unlocked).
 - Rows 8, 12, 16 and 134–139 ride along with whatever change touches their file.
 
@@ -95,6 +95,17 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     `Segoe UI Semibold`, none of them shipping it. **Done when** an
     unshipped Semibold face draws the system face at semibold weight, checked on FUi against the
     pairing, and a shipped Semibold file draws as before.
+
+207. **Remaining time has no minus sign** (seen fixing #1383, 2026-12-31). AIMP 5.40 writes a `TimeDisplay` bound to
+    `prvPlayerState.TrackPositionRemaining` as `-00:50`, with the strip's minus frame (11); NullPlayer writes ` 00:50`.
+    Seen in the 2026-12-11 pairing on Andro_AIO, Luminescence and Magmatic 2 (`AIMPOracle/pairs/2026-12-11-corpus`).
+    `AIMPSkinPainter.drawTime` already picks frame 11 for a `-` but never writes one. Not checked: a display with no
+    place to spare for it (`Digits` 5), and the same pin in a text. **Done when** the three clocks match their captures.
+208. **Fixed words bound to the playing track are blank while nothing plays** (seen fixing #1379, 2026-12-31). J.R Black
+    on Black's side list ("OPTIONS", "Main Menu", "Settings") is `TextDisplay`s with a `Template` of `@Lng:75;` and the
+    like and a `FileInfo` binding. Idle, NullPlayer leaves only their icons; AIMP 5.40 shows the words, playing or not.
+    J.R ThunderStorm's list is made the same way. Not checked: what AIMP shows idle for a template that mixes words
+    and `%` fields. **Done when** the list reads the same idle and playing on the live app.
 
 ## P2 — users see it: a few skins, or a less common action
 
@@ -300,12 +311,20 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     traced. **Done when** EuphoriaLux v1.0 opens at AIMP's 310 and T-Black's list reads `#696969`, both
     on the live app.
 
+209. **Decks whose filling part locks its height still grow taller** (read from the skins' files landing #1382,
+    2026-12-31; not checked in AIMP). In CYBERWAVE, Nexus and AIMP-Cassette an item that fills the main window
+    (`laClient`: `liMain`'s `liMainContent`, `CommonContainer`'s `MainContainer`) says `AllowResizeByHeight` False.
+    NullPlayer locks a main window only by an AIMP 3.0 root or, as LP needed, by a side panel in a deck of nothing
+    else. Reading every lock at any depth is wrong: it would hold Arc, G.O.A.T. and Black Glass by one small part.
+    **Done when** the three are dragged by the bottom edge in AIMP 5.40 and NullPlayer sizes them the same way.
+
 191. **The Mini Player sizes from its right edge only, and by its start page's locks** (left by
     ad-repo/nullplayer#1161, 2026-12-22). AIMP 5.40 drags Analogue's and AimpModern's by the left edge
     (239 to 539, 596 to 746 wide); NullPlayer's forms size from the right and bottom edges
     (`AIMPSkinSizing.edges`). Its sides are locked as its start page says, whatever page shows:
     Analogue's `tcCoverArt` page locks neither side and still sizes only across. The least and most
-    width AIMP allows are unmeasured. **Done when** the left edge sizes it, the page shown decides the
+    width AIMP allows are unmeasured. M5's did not widen for a drag at either edge in AIMP 5.40 (2026-12-31),
+    though it opens at a saved width; NullPlayer's does. **Done when** the left edge sizes it, the page shown decides the
     locks, and both limits are measured in AIMP 5.40.
 
 204. **A playlist saved to a server gets no tab until the source reloads** (review of #1240, 2026-12-25; read from
@@ -344,13 +363,6 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     Element 3.0 v2.1 `Main_Cover`; CyberLink PowerPlayer `TOOLS`; Fraus `Splash`; metro_color_desktop `SettingsFrame`; MMD3_Rainbow `EqualizerFrame`, `ColorThemesFrame`. **Done when** two of
     them are dragged by their edges on each page in AIMP 5.40 and NullPlayer does the same.
 
-118. **A centred picture whose spans and margins both go unused** (PR #1011 review, 2026-12-13). A
-    12×60 picture, fill centred, 5-px margins top and bottom, spans at rows 20 and 40, in a 30×150
-    panel (a synthetic skin, `scripts/aimp_test_skin.py`): AIMP 5.40 draws it 12×150 at the panel's
-    left edge, stretched whole down it (every band about 2.5×) and its own width across. NullPlayer
-    centres it 12×60; stretching it whole (30×150) or keeping the nine-slice (bands of 5 rows) would
-    be wrong too. **Done when** more shapes (fill stretch and tile, wider rects, columns twins) fix
-    the rule, and NullPlayer draws it.
 18. **`laNone` measure vs layout** (CodeRabbit, fork review #6, C36): the measure stacks `laNone`
     items where the layout overlays them (`AIMPSkinAlignment`). Aligning the measure changes the
     natural and minimum size of every skin using `laNone`, so it needs a corpus render sweep first.
