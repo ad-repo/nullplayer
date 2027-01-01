@@ -158,6 +158,16 @@ final class PlexampControlTests: XCTestCase {
         XCTAssertEqual(skin.machine.inputs["disabled"].truth, false, "only inside the key")
     }
 
+    /// A text's `{=…}` value and an `eachWord` program read `disabled` as an expression does, so the node draws it itself.
+    func testANodeReadsDisabledInATextValueOrAWordProgram() {
+        func readsDisabled(_ properties: [String: Any]) -> Bool {
+            PlexampNode(type: "text", properties: properties, style: [:], children: [], item: nil, blocks: [:], when: []).readsDisabled
+        }
+        XCTAssertTrue(readsDisabled(["text": "{=disabled ? 1 : 0}"]))
+        XCTAssertTrue(readsDisabled(["eachWord": "void item(int i, int n, out Word p) { p.alpha = disabled ? 0.5 : 1.0; }"]))
+        XCTAssertFalse(readsDisabled(["text": "disabled"]), "a literal label is not a read")
+    }
+
     /// The queue is empty here, so the player has no next track to go to.
     func testThePlayerDisablesWhatItWouldNotTake() throws {
         try XCTSkipUnless(WindowManager.shared.audioEngine.playlist.isEmpty)

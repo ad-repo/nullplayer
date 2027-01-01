@@ -55,8 +55,12 @@ final class PlexampNode {
     private static func mentions(_ word: String, _ v: Any, key: String = "") -> Bool {
         switch v {
         case let s as String:
-            guard s.hasPrefix("=") || ["when", "glyphs", "warp", "particle"].contains(key) else { return false }
-            return s.range(of: "\\b\(word)\\b", options: .regularExpression) != nil
+            // A text's `{=…}` values and the item programs run as expressions; a literal label doesn't.
+            let sources: [String]
+            if key == "text" { sources = PlexampTemplate.expressions(in: s) }
+            else if s.hasPrefix("=") || ["when", "glyphs", "warp", "particle", "eachWord"].contains(key) { sources = [s] }
+            else { return false }
+            return sources.contains { $0.range(of: "\\b\(word)\\b", options: .regularExpression) != nil }
         case let d as [String: Any]: return d.contains { mentions(word, $0.value, key: $0.key) }
         case let a as [Any]: return a.contains { mentions(word, $0, key: key) }
         default: return false
