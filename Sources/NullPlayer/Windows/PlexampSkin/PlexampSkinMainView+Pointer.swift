@@ -31,6 +31,11 @@ extension PlexampSkinMainView {
         let n = h.node, p = h.local(viewPoint(event))
         pressedAt = viewPoint(event)
         pressedTime = ProcessInfo.processInfo.systemUptime
+        if h.isDrag {
+            holdNode(h, at: pressedAt ?? .zero)
+            drawFrame()
+            return
+        }
         switch n.type {
         case "seek", "seekprint":
             gesture = .seek(h)
@@ -39,7 +44,7 @@ extension PlexampSkinMainView {
             gesture = .volume(h)
             host.setVolume(share(p, in: n))
         case "dial":
-            gesture = .dial(h, last: p, isTurning: false)
+            gesture = .dial(h, last: viewPoint(event), isTurning: false)
         default:
             gesture = .key(h)
         }
@@ -60,14 +65,13 @@ extension PlexampSkinMainView {
         case .dial(let h, let last, let isTurning):
             // The way to being a drag isn't turned (measured in Plexamp 5.1.0-beta.6).
             guard isTurning || isDrag(to: v) else { break }
-            let p = h.local(v)
-            if isTurning { dragDial(h.node, from: last, to: p) }
-            gesture = .dial(h, last: p, isTurning: true)
+            if isTurning { dragDial(h, from: last, to: v) }
+            gesture = .dial(h, last: v, isTurning: true)
         case .key(let h) where h.dial != nil:
             // A drag from a key sitting on a dial turns the dial, as a tap on it reaches the key (skins.md: keys can sit on a ring).
             // So does one from a queue row on a dial, in place of the row's swipe.
             guard let dial = h.dial, isDrag(to: v) else { break }
-            gesture = .dial(Hit(node: dial, local: h.local), last: h.local(v), isTurning: true)
+            gesture = .dial(Hit(node: dial.node, skin: h.skin, local: dial.local), last: v, isTurning: true)
         case .key(let h):
             // Held a moment and then dragged, a row moves; dragged right to left, a row still to play is swiped
             // out of the queue (skins.md § *A play queue*). A party's host swipes only.
@@ -84,6 +88,8 @@ extension PlexampSkinMainView {
                   index > WindowManager.shared.audioEngine.currentIndex else { break }
             let dx = (v.x - start.x) / shown.layout.scale
             gesture = .swipe(index: index, x: Double(min(0, dx)), width: width)
+        case .drag(let d):
+            moveNode(d, to: v)
         case .hold(let index, _):
             guard let shown, let start = pressedAt else { break }
             let dy = (v.y - start.y) / shown.layout.scale
@@ -98,13 +104,14 @@ extension PlexampSkinMainView {
     /// Whether a press has moved far enough to be a drag rather than a tap.
     private func isDrag(to v: NSPoint) -> Bool { pressedAt.map { hypot(v.x - $0.x, v.y - $0.y) >= Self.dragPoints } ?? false }
 
-    /// A dial dragged from one of its points to another: its turn moves with the pointer, and each whole step does something.
-    private func dragDial(_ n: PlexampSceneNode, from a: CGPoint, to b: CGPoint) {
+    /// A dial dragged from one view point to another: its turn moves with the pointer, and each whole step does something. A
+    /// strip's steps are in the skin's points however it is scaled (measured in Plexamp 5.1.0-beta.6).
+    private func dragDial(_ h: Hit, from a: NSPoint, to b: NSPoint) {
         change { [weak self] stage in
             guard let self else { return }
-            let machine = stage.machine, dial = PlexampDial(n.node)
-            let d = dial.steps(from: a, to: b, in: n.frame, machine: machine)
-            machine.inputs["dialAt"] = .float(dial.at(b, in: n.frame))
+            let machine = stage.machine, n = h.node, dial = PlexampDial(n.node), place = dial.motion == .ring ? h.local : h.skin
+            let d = dial.steps(from: place(a), to: place(b), in: n.frame, machine: machine)
+            machine.inputs["dialAt"] = .float(dial.at(h.local(b), in: n.frame))
             machine.inputs["dialTurn"] = .float(machine.inputs["dialTurn"].number + d)
             dialTurned += d
             let whole = dialTurned.rounded(.towardZero)
@@ -144,6 +151,8 @@ extension PlexampSkinMainView {
                 if let share = host.scrubPosition { host.seek(toShare: share) }
                 host.scrubPosition = nil
             }
+        case .drag(let d):
+            releaseNode(d, at: v)
         case .key(let h) where h.node.frame.contains(h.local(v)):
             activate(h.node, at: h.local(v), viewPoint: v)
         default:
@@ -160,8 +169,8 @@ extension PlexampSkinMainView {
         if n.node.properties["role"] as? String == "button" {
             change { stage in
                 stage.machine.externals["item"] = n.entry ?? .void
-                let node = (n.node.properties["as"] as? String).flatMap { stage.publishedNodes()[$0] } ?? .node(-1)
-                stage.machine.runHandler("onTap", [.record(["node": node, "pos": .vector(SIMD4(Double(p.x), Double(p.y), 0, 0), 2)])])
+                // The key's middle wherever it was pressed (measured in Plexamp 5.1.0-beta.6).
+                stage.machine.runHandler("onTap", [.record(["node": stage.published(n), "pos": .point(n.frame.midX, n.frame.midY)])])
             }
         }
         let written = n.type == "text" ? n.textAction : shown?.text("action", of: n) ?? ""
@@ -196,7 +205,7 @@ extension PlexampSkinMainView {
         let up = event.isDirectionInvertedFromDevice ? -event.scrollingDeltaY : event.scrollingDeltaY
         let step: Double = up > 0 ? 1 : up < 0 ? -1 : 0
         // Over a key on a dial too.
-        let under = hit(v), dial = under?.node.type == "dial" ? under?.node : under?.dial
+        let under = hit(v), dial = under?.node.type == "dial" ? under?.node : under?.dial?.node
         switch under?.node.type {
         case "volume":
             if step != 0 { host.setVolume(host.volume + step / 32) }

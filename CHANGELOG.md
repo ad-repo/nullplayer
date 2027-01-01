@@ -35,6 +35,10 @@
   colours, where they came out nearly white (#1388).
 - **Text in Plexamp skins stays on its line.** A label too long for its place is cut with "…", as in Plexamp, where NullPlayer ran it
   on below. Vice Neon's clock no longer has a stray digit under it, and its keys show their own symbols (#1387).
+- **Plexamp skins you drag and play now work.** Solitaire Amp deals and moves its cards, and Vinyl's arm drops on the record where you
+  let it go, or lifts off to pause. Other skins with parts to drag answer the mouse too (#1390).
+- **Keys in Plexamp skins are pressed where they are drawn.** In Amp Hero and other skins that shrink or move their keys, a click
+  landed on another key or on none (#1389).
 - **Plexamp skins open in place.** A skin that keeps still as its window comes back, from the Dock, from hiding or from
   behind another window, now does, where it animated each time.
 - **NullPlayer's other windows follow Plexamp skins.** They take the colours a skin takes from the cover, as the skin does (#1369).

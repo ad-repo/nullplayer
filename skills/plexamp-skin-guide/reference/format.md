@@ -96,6 +96,12 @@ demos carry none.
 - **A dial** (`PlexampDial`, measured in 5.1.0-beta.6): `detent` along a strip is in the skin's points, not the window's; a value
   moves by whole steps from where the drag began, and `dialTurn` by parts of one, one count for every dial, going on past `min`
   and `max`. The few points that make a press a drag turn nothing. A drag from a key on a dial turns the dial.
+- **A press finds a node where its `scale` and `translate` draw it, its parents' too, but not where a `rotate` does**: a turned
+  key is pressed on its box as it lies unturned. A `drag` follows the turn as well (`PlexampFrameSnapshot.placement`). `t.pos`
+  is always the key's middle, where layout put it. A `dial` strip in a scaled box still steps by the skin's points.
+- **`drag`** (`PlexampSkinMainView+Drag`): a press alone is held and let go, so `onRelease` runs for a click (Solitaire Amp plays by
+  it) and `onDrag` doesn't. By `onRelease`, `drag.held` is false and `drag.id` 0; `d` keeps the place, `uv` and speed. A key on a
+  `drag` node, or under one, keeps its press, and a drag from it moves nothing. What a node holds outside its box is no part of it.
 - **`opens` counts a covered window coming back into view too**, beside hidden and minimized ones, and not another app
   coming to the front (measured in 5.1.0-beta.6; `PlexampSkinHost.noteVisibility`).
 - **`similarTracks`, `relatedTracks`, `discoverTracks`** (the Related tab's lists) are inputs a skin reads as

@@ -27,6 +27,22 @@ struct PlexampFrameSnapshot {
         words[PlexampRenderer.key(n)]?[key] ?? n.node.properties[key] as? String
     }
 
+    /// From where layout put `n` and all in it to where a press finds them. A drag follows a `rotate`; a tap doesn't, and lands
+    /// on a turned key's box as it lies unturned (both measured in Plexamp 5.1.0-beta.6).
+    func placement(of n: PlexampSceneNode, turned: Bool) -> CGAffineTransform {
+        n.drawnMove?.transform(about: n.frame, turned: turned) ?? .identity
+    }
+
+    /// Each node with the placement it is drawn through, its ancestors' included, root first.
+    func visitPlaced(_ body: (PlexampSceneNode, CGAffineTransform) -> Void) {
+        func walk(_ n: PlexampSceneNode, _ above: CGAffineTransform) {
+            let t = placement(of: n, turned: false).concatenating(above)
+            body(n, t)
+            n.children.forEach { walk($0, t) }
+        }
+        walk(scene.root, .identity)
+    }
+
     /// The last frame `stage` drew; nil before its first.
     init?(_ stage: PlexampSkinStage, meshes: [PlexampShapeMesh] = []) {
         guard let scene = stage.lastScene, let layout = stage.layout else { return nil }
@@ -46,7 +62,7 @@ struct PlexampFrameSnapshot {
         for scene in [scene, stage.lastBelow].compactMap({ $0 }) {
             scene.visit { n in
                 for key in ["label", "action"] where (n.node.properties[key] as? String)?.hasPrefix("=") == true {
-                    machine.externals["item"] = n.entry ?? .void
+                    stage.renderer.bind(n)
                     words[PlexampRenderer.key(n), default: [:]][key] = n.node.value(key, machine: machine)?.text ?? ""
                 }
             }

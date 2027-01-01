@@ -106,6 +106,11 @@ final class PlexampSkinStage {
         return r
     }
 
+    /// `n` as the program knows it (`nodes.<as>`), or no node where it has no name.
+    func published(_ n: PlexampSceneNode) -> PlexampValue {
+        (n.node.properties["as"] as? String).flatMap { publishedNodes()[$0] } ?? .node(-1)
+    }
+
     /// Whether the skin's queue goes under the player this frame.
     var hasBelow: Bool { (layout?.queueAt ?? .below) == .below && skin.package.json["below"] != nil }
 
@@ -241,11 +246,13 @@ final class PlexampSkinStage {
             func walk(_ n: PlexampSceneNode) {
                 ctx.saveGState()
                 defer { ctx.restoreGState() }
+                // Where it was drawn, which is where a press finds it but for a turned key's corners.
+                if let move = n.drawnMove { ctx.concatenate(move.transform(about: n.frame, turned: true)) }
                 if let box, box.node === n.node {
                     ctx.clip(to: box.frame)
                     ctx.translateBy(x: 0, y: -columnScroll)
                 }
-                if n.isControl, n.frame.width * n.frame.height < scene.size.width * layout.metrics.layoutSize.height / 2 { ctx.fill(n.frame) }
+                if n.takesPress, n.frame.width * n.frame.height < scene.size.width * layout.metrics.layoutSize.height / 2 { ctx.fill(n.dragID == nil ? n.frame : n.dragReach) }
                 n.children.forEach(walk)
             }
             ctx.saveGState()
@@ -295,6 +302,7 @@ final class PlexampSkinStage {
                              queue: { surface(.queue) }) else { return false }
         }
         drawHostClose(scene, window: window, player.cg)
+        [scene, lastBelow].compactMap { $0 }.forEach(renderer.placeUndrawn)
         return true
     }
 
