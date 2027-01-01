@@ -71,11 +71,10 @@ each cell's node 60x60 points unless it says otherwise. No cell of them is known
 | P80 | **What a library list still lacks.** Measured 2027-01-01 against Plexamp 5.1.0-beta.6 (`probes/list-sorts.json`): a library's songs stop at 200, or 5,000 when browsed, and `length` says so, where Plexamp has all 78,783; Subsonic, Jellyfin and Emby aren't asked for theirs; artists are made from the albums, 989 where Plexamp has 997; `similarTracks`, `relatedTracks` and `discoverTracks` are always empty; a library changed since it was read isn't read again; `onTap` over a shelf still sliding wasn't compared; songs without a title come first by title, where Plexamp has them after "-" and "----"; and a browsed list whose rows are texts with a `height` of 30 has them 9.4 apart in Plexamp, squeezed, and 30 in ours (`probes/axis.json`) | 0 | `list-sorts` shows the same lengths in both |
 | P84 | **What the links review left.** Found 2027-01-01 reading `feat/plexamp-links`. (1) `PlexampRenderer.appearShare` forgets every node at 512 states, so a skin that has shown 512 waiting entries fades all it shows in again at once; forget only those no longer drawn. (2) VoiceOver opens a text that is one link from end to end, but not one link among other words (`PlexampSkinMainView+Access`). (3) A `sung` text with `links` has the chip but not the links' `color`; not compared with Plexamp | 0 measured | each compared in both, or a test |
 
-## Past level 35
+## Levels 36 to 41
 
-The spec's levels 36 to 41, from `compat.py drift` on 2026-12-31 (live 0.41.0). The skill `plexamp-compatibility` develops them, lowest
-first, each with its own reference skin; the names each lacks are `compat.py gaps --status missing`. PS2 Crystal Clock needs 37 and Wii Music Channel 41. An input added here
-must not take a name from a skin that already has a variable of that name (0.38.1).
+Left from bringing the engine to level 41, which qualified on 2027-01-01 (`compat.py qualify 41`). A later level starts with `compat.py drift`
+(`plexamp-compatibility`). An input must not take a name from a skin that already has a variable of that name (0.38.1).
 
 | ID | Item | Skins | Exit |
 |---|---|---|---|

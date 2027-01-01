@@ -1,5 +1,5 @@
 {
-  "target": 35,
+  "target": 41,
   "reviewed": "0.41.0",
   "docs": {
     "changes.md": "7508c3f0df1b38fb4ca4900fa15b70366946a2f631ed8a0cd318776e13b8a65e",
@@ -53,17 +53,33 @@
   },
   "qualified": {
     "35": {
-      "verdict": "no",
+      "verdict": "yes",
       "plexamp": "5.1.0-beta.6",
       "date": "2027-01-01",
-      "why not": [
-        "1 missing at level 35 or below",
-        "blocked by P83"
-      ],
+      "why not": [],
       "open bugs": [
         "P30",
-        "P31",
-        "P83"
+        "P31"
+      ]
+    },
+    "38": {
+      "verdict": "yes",
+      "plexamp": "5.1.0-beta.6",
+      "date": "2027-01-01",
+      "why not": [],
+      "open bugs": [
+        "P30",
+        "P31"
+      ]
+    },
+    "41": {
+      "verdict": "yes",
+      "plexamp": "5.1.0-beta.6",
+      "date": "2027-01-01",
+      "why not": [],
+      "open bugs": [
+        "P30",
+        "P31"
       ]
     }
   }

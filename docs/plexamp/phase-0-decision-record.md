@@ -18,7 +18,7 @@ work is `tasks/PLEXAMP_TASKS.md`.
   `skin-lint.mjs` fetches are never decompiled, disassembled, read or bundled, and never run inside
   NullPlayer. Plexamp desktop is the oracle, as a black box driven through its debug server
   (`reference/harness.md`): a diff against its screenshot is a defect, as with Sonique under Wine.
-- **The target is engine level 35** (engine 0.35.14, Plexamp 5.0.1-beta.5, 2026-12-22). A skin that
+- **The target is engine level 41** (engine 0.41.0, Plexamp 5.1.0-beta.6, 2026-12-30; level 35 until 2027-01-01). A skin that
   needs a later level loads with a warning naming the level, and draws what the engine knows.
 - **Icons are fetched, never bundled** (the user, 2026-12-25). An `icon` node's shapes come from the
   site's published `icons.json`, downloaded once on first need and cached in Application Support. Until

@@ -118,7 +118,7 @@ final class PlexampSkin {
     }
 
     /// The engine level this engine is written to (`plexamp-skin-guide`).
-    static let engineLevel = 35
+    static let engineLevel = 41
 
     /// The level the skins site stamped a published skin for; nil for one being made.
     static func stampedLevel(_ json: [String: Any]) -> Int? { ((json["published"] as? [String: Any])?["requires"] as? NSNumber)?.intValue }
