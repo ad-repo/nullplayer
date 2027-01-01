@@ -44,7 +44,7 @@ extension PlexampSkinLibrary {
                 var e = item.entry
                 e.duration = item.track?.duration ?? 0
                 e.similarity = similarity
-                e.added = queuedRecommendations.contains(item.id)
+                e.added = queuedRecommendations.contains(Self.queueKey(item))
                 (e.sameAlbum, e.sameArtist) = (!e.album.isEmpty && e.album == playing.album, !e.artist.isEmpty && e.artist == playing.artist)
                 return e
             })
@@ -57,19 +57,23 @@ extension PlexampSkinLibrary {
     }
 
     /// Queued from a recommendation: the song says so in every list from then on.
-    func noteQueued(_ id: String) {
-        queuedRecommendations.insert(id)
+    func noteQueued(_ queued: Item) {
+        let key = Self.queueKey(queued)
+        queuedRecommendations.insert(key)
         for (name, held) in items where PlexampNode.isRecommendation(name) {
-            for (i, item) in held.enumerated() where item.id == id { lists[name]?.entries[i].added = true }
+            for (i, item) in held.enumerated() where Self.queueKey(item) == key { lists[name]?.entries[i].added = true }
         }
     }
+
+    /// A song's Plex rating key is only unique within its server, so the queued set keys it with the server too.
+    private static func queueKey(_ item: Item) -> String { "\(item.track?.plexServerId ?? "")|\(item.id)" }
 
     /// What the playing song's Plex server finds; nothing for a song of another source or server.
     static func find(_ track: Track) async throws -> Recommendations {
         guard let key = track.plexRatingKey, PlexampSkinOwners.isReachable(track) else { return Recommendations() }
         guard let client = PlexManager.shared.serverClient, let library = PlexManager.shared.currentLibrary?.id else { throw URLError(.notConnectedToInternet) }
         func item(_ song: PlexTrack) -> Item? {
-            PlexManager.shared.convertToTrack(song).map {
+            PlexManager.track(from: song, client: client).map {
                 var item = Item.song($0, year: song.parentYear, rating: song.userRating.map { Int($0) } ?? -1, plays: .init(count: song.viewCount ?? 0, last: song.lastViewedAt))
                 item.artistTrack = Item.artist($0.artist, thumb: song.grandparentThumb, server: $0.plexServerId)
                 return item

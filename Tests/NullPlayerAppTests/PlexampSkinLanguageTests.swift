@@ -24,6 +24,12 @@ final class PlexampSkinLanguageTests: XCTestCase {
         XCTAssertEqual(try eval("queueAt == below"), .bool(true))
     }
 
+    /// A dot that starts a statement after a condition's `)` or an `else` is a fraction, not member access.
+    func testADotAfterAConditionStartsAFraction() throws {
+        XCTAssertNoThrow(try machine("float x; void main() { if (true) .5, x = 1.0; }"))
+        XCTAssertNoThrow(try machine("float x; void main() { if (true) x = 1.0; else .5, x = 2.0; }"))
+    }
+
     /// No number a skin works out can take the app down: past `Int`'s range it is held to it, not finite it is 0.
     func testHugeNumbersAreHeldInRange() throws {
         let m = try machine("""
