@@ -50,6 +50,8 @@ final class PlexampSkinMainView: NSView {
         case swipe(index: Int, x: Double, width: Double)
         /// A queue row held and dragged to a new place: its queue index and how far it is moved, in points.
         case hold(index: Int, y: Double)
+        /// A list of lyrics dragged up or down: where the pointer last was.
+        case lyrics(PlexampSceneNode, last: NSPoint)
         case seek(Hit)
         case volume(Hit)
         /// A dial held: where the pointer last was on it, and whether it has moved far enough to be a drag.
@@ -64,7 +66,7 @@ final class PlexampSkinMainView: NSView {
             switch self {
             case .key(let h), .seek(let h), .volume(let h), .dial(let h, _, _): return h.node
             case .drag(let d): return d.hit.node
-            case .idle, .swipe, .hold, .shape: return nil
+            case .idle, .swipe, .hold, .lyrics, .shape: return nil
             }
         }
     }
@@ -115,6 +117,7 @@ final class PlexampSkinMainView: NSView {
             areEdgesStale = true
             stage = skin.map { PlexampSkinStage(skin: $0, shaders: PlexampShaderRuntime(live: true)) }
             frameState.stage = stage
+            host.lyrics.isRead = skin?.readsLyrics ?? false
             turns.changed()
             lastKept = stage?.machine.kept ?? [:]
             shown = nil
@@ -531,9 +534,13 @@ final class PlexampSkinMainView: NSView {
 
     // MARK: - Hit testing
 
+    /// The list of lyrics under a view point that the listener can scroll.
+    func lyricList(at v: NSPoint) -> PlexampSceneNode? { hit(v, on: { $0.node.browsesLyrics })?.node }
+
     /// The topmost control, or node a drag takes hold of, under a view point: the last drawn wins, a child over its parent; in
     /// the queue's column, or under the player once the page is scrolled into it, the queue's.
-    func hit(_ v: NSPoint) -> Hit? {
+    /// `isTarget`: what to look for in place of a control.
+    func hit(_ v: NSPoint, on isTarget: ((PlexampSceneNode) -> Bool)? = nil) -> Hit? {
         guard let shown else { return nil }
         let s = shown.layout.scale
         let boxKey = shown.scrollsBox.map { ObjectIdentifier($0.node) }
@@ -575,10 +582,10 @@ final class PlexampSkinMainView: NSView {
             guard let scene else { return nil }
             let at = (base(v), base(v))
             // A slider's handle past its bar's end counts only where no control has the point: a key beside the bar keeps its edge.
-            let control = search(scene.root, at, []) { $0.isControl && $0.frame.contains($1.tap) }
-                ?? search(scene.root, at, []) { $0.isControl && PlexampSliderHandle.reach(of: $0).contains($1.tap) }
+            let control = search(scene.root, at, []) { (isTarget?($0) ?? $0.isControl) && $0.frame.contains($1.tap) }
+                ?? search(scene.root, at, []) { isTarget == nil && $0.isControl && PlexampSliderHandle.reach(of: $0).contains($1.tap) }
             // A control has the press even under a node that drags (measured in Plexamp 5.1.0-beta.6).
-            guard let hit = control ?? search(scene.root, at, [], { $0.dragID != nil && $0.dragReach.contains($1.drag) }),
+            guard let hit = control ?? search(scene.root, at, [], { isTarget == nil && $0.dragID != nil && $0.dragReach.contains($1.drag) }),
                   let node = hit.path.last else { return nil }
             let isDrag = control == nil
             return Hit(node: node, dial: hit.dial.map { (node: $0.node, local: local($0.node, above: $0.above, isDrag: false)) },

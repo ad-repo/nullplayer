@@ -1,0 +1,753 @@
+{
+ "format": 0,
+ "name": "Reference 36 Lyrics",
+ "author": {
+  "name": "NullPlayer reference"
+ },
+ "scale": false,
+ "landscape": "root",
+ "program": "out bool t_inputs;\nout bool t_not_browsing;\nout bool t_words_numbers;\nvoid main() {\n  t_inputs = line >= -1 && linep >= 0.0 && linep <= 1.0 && lyrics >= 0.0 && lyrics <= 1.0;\n  t_not_browsing = !browsing;\n  t_words_numbers = lineAge <= position;\n}\n",
+ "root": {
+  "type": "box",
+  "fill": "#808080",
+  "style": {
+   "flex": 1,
+   "flexDirection": "row",
+   "flexWrap": "wrap",
+   "alignContent": "flex-start",
+   "paddingTop": 40,
+   "paddingLeft": 8,
+   "gap": 4
+  },
+  "children": [
+   {
+    "type": "box",
+    "as": "inputs",
+    "fill": "=t_inputs ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "inputs",
+      "size": 9,
+      "color": "#000000"
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "not_browsing",
+    "fill": "=t_not_browsing ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "not_browsing",
+      "size": 9,
+      "color": "#000000"
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "words_numbers",
+    "fill": "=t_words_numbers ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "words_numbers",
+      "size": 9,
+      "color": "#000000"
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "ready_made",
+    "fill": "#d8d8d8",
+    "style": {
+     "width": 150,
+     "height": 132,
+     "alignItems": "center"
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "ready_made",
+      "size": 9,
+      "color": "#000000",
+      "style": {
+       "height": 16,
+       "marginTop": 4
+      }
+     },
+     {
+      "type": "box",
+      "clip": true,
+      "style": {
+       "width": 140,
+       "height": 100
+      },
+      "children": [
+       {
+        "type": "lyrics",
+        "size": 12,
+        "color": "#202020",
+        "sung": "#c02020",
+        "gap": 3,
+        "align": "center",
+        "weight": 700,
+        "wrap": "even",
+        "style": {
+         "flex": 1
+        }
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "anchor",
+    "fill": "#d8d8d8",
+    "style": {
+     "width": 150,
+     "height": 132,
+     "alignItems": "center"
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "anchor",
+      "size": 9,
+      "color": "#000000",
+      "style": {
+       "height": 16,
+       "marginTop": 4
+      }
+     },
+     {
+      "type": "box",
+      "clip": true,
+      "style": {
+       "width": 140,
+       "height": 100
+      },
+      "children": [
+       {
+        "type": "repeat",
+        "of": "lyrics",
+        "item": {
+         "type": "text",
+         "text": "{item.text}",
+         "size": 11,
+         "lines": 3,
+         "color": "#202020",
+         "sung": "#c02020"
+        },
+        "style": {
+         "flex": 1
+        },
+        "anchor": 0.4
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "browse",
+    "fill": "#d8d8d8",
+    "style": {
+     "width": 150,
+     "height": 132,
+     "alignItems": "center"
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "browse",
+      "size": 9,
+      "color": "#000000",
+      "style": {
+       "height": 16,
+       "marginTop": 4
+      }
+     },
+     {
+      "type": "box",
+      "clip": true,
+      "style": {
+       "width": 140,
+       "height": 100
+      },
+      "children": [
+       {
+        "type": "repeat",
+        "of": "lyrics",
+        "item": {
+         "type": "text",
+         "text": "{item.text}",
+         "size": 11,
+         "lines": 3,
+         "color": "#202020",
+         "sung": "#c02020",
+         "opacity": "=browsing || item.current ? 1.0 : 0.5"
+        },
+        "style": {
+         "flex": 1
+        },
+        "browse": true,
+        "animate": {
+         "seconds": 0.5
+        }
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "from_count",
+    "fill": "#d8d8d8",
+    "style": {
+     "width": 150,
+     "height": 132,
+     "alignItems": "center"
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "from_count",
+      "size": 9,
+      "color": "#000000",
+      "style": {
+       "height": 16,
+       "marginTop": 4
+      }
+     },
+     {
+      "type": "box",
+      "clip": true,
+      "style": {
+       "width": 140,
+       "height": 100
+      },
+      "children": [
+       {
+        "type": "repeat",
+        "of": "lyrics",
+        "item": {
+         "type": "text",
+         "text": "{item.text}",
+         "size": 11,
+         "lines": 3,
+         "color": "#202020",
+         "sung": "#c02020",
+         "opacity": "=item.current ? 1.0 : 0.4"
+        },
+        "style": {
+         "flex": 1
+        },
+        "from": -1,
+        "count": 3
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "words",
+    "fill": "#d8d8d8",
+    "style": {
+     "width": 150,
+     "height": 132,
+     "alignItems": "center"
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "words",
+      "size": 9,
+      "color": "#000000",
+      "style": {
+       "height": 16,
+       "marginTop": 4
+      }
+     },
+     {
+      "type": "box",
+      "clip": true,
+      "style": {
+       "width": 140,
+       "height": 100
+      },
+      "children": [
+       {
+        "type": "repeat",
+        "of": "words",
+        "item": {
+         "type": "text",
+         "text": "{item.text}",
+         "size": 14,
+         "lines": 3,
+         "color": "#202020",
+         "sung": "#c02020",
+         "minSize": 8
+        },
+        "style": {
+         "flex": 1
+        },
+        "from": 0,
+        "count": 1
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "sung_soft",
+    "fill": "#d8d8d8",
+    "style": {
+     "width": 150,
+     "height": 132,
+     "alignItems": "center"
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "sung_soft",
+      "size": 9,
+      "color": "#000000",
+      "style": {
+       "height": 16,
+       "marginTop": 4
+      }
+     },
+     {
+      "type": "box",
+      "clip": true,
+      "style": {
+       "width": 140,
+       "height": 100
+      },
+      "children": [
+       {
+        "type": "repeat",
+        "of": "lyrics",
+        "item": {
+         "type": "text",
+         "text": "{item.text}",
+         "size": 14,
+         "lines": 3,
+         "color": "#202020",
+         "sung": {
+          "color": "#c02020",
+          "by": "sweep",
+          "soft": 12
+         }
+        },
+        "style": {
+         "flex": 1
+        },
+        "from": 0,
+        "count": 1
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "sung_word",
+    "fill": "#d8d8d8",
+    "style": {
+     "width": 150,
+     "height": 132,
+     "alignItems": "center"
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "sung_word",
+      "size": 9,
+      "color": "#000000",
+      "style": {
+       "height": 16,
+       "marginTop": 4
+      }
+     },
+     {
+      "type": "box",
+      "clip": true,
+      "style": {
+       "width": 140,
+       "height": 100
+      },
+      "children": [
+       {
+        "type": "repeat",
+        "of": "lyrics",
+        "item": {
+         "type": "text",
+         "text": "{item.text}",
+         "size": 14,
+         "lines": 3,
+         "color": "#202020",
+         "sung": {
+          "color": "#c02020",
+          "by": "word"
+         }
+        },
+        "style": {
+         "flex": 1
+        },
+        "from": 0,
+        "count": 1
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "sung_line",
+    "fill": "#d8d8d8",
+    "style": {
+     "width": 150,
+     "height": 132,
+     "alignItems": "center"
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "sung_line",
+      "size": 9,
+      "color": "#000000",
+      "style": {
+       "height": 16,
+       "marginTop": 4
+      }
+     },
+     {
+      "type": "box",
+      "clip": true,
+      "style": {
+       "width": 140,
+       "height": 100
+      },
+      "children": [
+       {
+        "type": "repeat",
+        "of": "lyrics",
+        "item": {
+         "type": "text",
+         "text": "{item.text}",
+         "size": 14,
+         "lines": 3,
+         "color": "#202020",
+         "sung": {
+          "color": "#c02020",
+          "by": "line"
+         }
+        },
+        "style": {
+         "flex": 1
+        },
+        "from": 0,
+        "count": 1
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "each_word",
+    "fill": "#d8d8d8",
+    "style": {
+     "width": 150,
+     "height": 132,
+     "alignItems": "center"
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "each_word",
+      "size": 9,
+      "color": "#000000",
+      "style": {
+       "height": 16,
+       "marginTop": 4
+      }
+     },
+     {
+      "type": "box",
+      "clip": true,
+      "style": {
+       "width": 140,
+       "height": 100
+      },
+      "children": [
+       {
+        "type": "repeat",
+        "of": "lyrics",
+        "item": {
+         "type": "text",
+         "text": "{item.text}",
+         "size": 14,
+         "lines": 3,
+         "color": "#202020",
+         "sung": "#c02020",
+         "eachWord": "void item(int i, int n, out Word p) { float hop = wordAge < 0.0 ? 0.0 : exp(-0.2 * wordAge); p.dy = -6.0 * hop * float(i % 2); p.scale = 0.9; p.lit = wordProgress; if (wordRel > 0) p.color = #2020c0; }"
+        },
+        "style": {
+         "flex": 1
+        },
+        "from": 0,
+        "count": 1
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "letters",
+    "fill": "#d8d8d8",
+    "style": {
+     "width": 150,
+     "height": 132,
+     "alignItems": "center"
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "letters",
+      "size": 9,
+      "color": "#000000",
+      "style": {
+       "height": 16,
+       "marginTop": 4
+      }
+     },
+     {
+      "type": "box",
+      "clip": true,
+      "style": {
+       "width": 140,
+       "height": 100
+      },
+      "children": [
+       {
+        "type": "repeat",
+        "of": "lyrics",
+        "item": {
+         "type": "text",
+         "text": "{item.text}",
+         "size": 14,
+         "lines": 3,
+         "color": "#202020",
+         "sung": "#c02020",
+         "glyphs": "void item(int i, int n, out Glyph p) { p.dy = sin(float(i)) * 3.0; p.alpha = letterAge < 0.0 ? 0.5 : 1.0; p.scale = 1.0 - 0.2 * letterProgress; }"
+        },
+        "style": {
+         "flex": 1
+        },
+        "from": 0,
+        "count": 1
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "item_numbers",
+    "fill": "#d8d8d8",
+    "style": {
+     "width": 150,
+     "height": 132,
+     "alignItems": "center"
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "item_numbers",
+      "size": 9,
+      "color": "#000000",
+      "style": {
+       "height": 16,
+       "marginTop": 4
+      }
+     },
+     {
+      "type": "box",
+      "clip": true,
+      "style": {
+       "width": 140,
+       "height": 100
+      },
+      "children": [
+       {
+        "type": "repeat",
+        "of": "lyrics",
+        "item": {
+         "type": "text",
+         "size": 10,
+         "lines": 5,
+         "color": "#202020",
+         "text": "{item.index} {item.rel} {item.count} {=item.progress|0.0} {=item.age|0} {=int(item.gap)} {=int(item.played)}"
+        },
+        "style": {
+         "flex": 1
+        },
+        "from": 0,
+        "count": 1
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "line_field",
+    "fill": "#d8d8d8",
+    "style": {
+     "width": 150,
+     "height": 132,
+     "alignItems": "center"
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "line_field",
+      "size": 9,
+      "color": "#000000",
+      "style": {
+       "height": 16,
+       "marginTop": 4
+      }
+     },
+     {
+      "type": "box",
+      "clip": true,
+      "style": {
+       "width": 140,
+       "height": 100
+      },
+      "children": [
+       {
+        "type": "text",
+        "text": "[{prev} / ]{line}[ / {next}]",
+        "size": 11,
+        "lines": 5,
+        "color": "#202020",
+        "sung": "#c02020"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "min_size",
+    "fill": "#d8d8d8",
+    "style": {
+     "width": 150,
+     "height": 132,
+     "alignItems": "center"
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "min_size",
+      "size": 9,
+      "color": "#000000",
+      "style": {
+       "height": 16,
+       "marginTop": 4
+      }
+     },
+     {
+      "type": "box",
+      "clip": true,
+      "style": {
+       "width": 140,
+       "height": 100
+      },
+      "children": [
+       {
+        "type": "text",
+        "text": "Seven words that never fit at thirty",
+        "size": 30,
+        "minSize": 8,
+        "lines": 2,
+        "color": "#202020"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "wrap_even",
+    "fill": "#d8d8d8",
+    "style": {
+     "width": 150,
+     "height": 132,
+     "alignItems": "center"
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "wrap_even",
+      "size": 9,
+      "color": "#000000",
+      "style": {
+       "height": 16,
+       "marginTop": 4
+      }
+     },
+     {
+      "type": "box",
+      "clip": true,
+      "style": {
+       "width": 140,
+       "height": 100
+      },
+      "children": [
+       {
+        "type": "text",
+        "text": "These words are set in lines alike",
+        "size": 14,
+        "lines": 3,
+        "wrap": "even",
+        "align": "center",
+        "color": "#202020"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}

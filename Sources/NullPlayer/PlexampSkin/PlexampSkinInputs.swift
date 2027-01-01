@@ -18,7 +18,7 @@ struct PlexampSkinInputs {
           "lossless", "beat", "bass_beat", "mid_beat", "treb_beat", "overload", "artCurrent", "artistArtCurrent",
           "nextSameAlbum", "beside", "addedByImage", "addedByMe", "byDj", "partyQr", "charging", "hasBattery",
           "hasGrabber", "roomHostImage", "pressed", "hovered", "disabled", "compact", "regular", "landscape", "portrait",
-          "love", "stars")
+          "love", "stars", "lyricsOn", "browsing")
         f("position", "duration", "progress", "scrubbing", "seekTap", "seed", "dj", "volume", "skipBackSecs",
           "skipForwardSecs", "sampleRate", "bitrate", "bass", "mid", "treb", "bass_att", "mid_att", "treb_att", "vol",
           "vol_att", "peakmax", "levelL", "levelR", "artAspect", "artistAspect", "lyrics", "line", "linep", "lineAge",
@@ -28,7 +28,7 @@ struct PlexampSkinInputs {
         i("plays", "rating", "ratingStyle", "repeat", "seekStyle", "volumeControl", "playPauseControl",
           "previousControl", "nextControl", "seekControl", "shuffleControl", "repeatControl", "playNextControl",
           "addToQueueControl", "speakersControl", "castControl", "roomControl", "djControl", "menuControl",
-          "eqControl", "muteControl", "signalPathControl", "showAlbumControl", "showArtistControl", "queueControl",
+          "eqControl", "muteControl", "lyricsControl", "signalPathControl", "showAlbumControl", "showArtistControl", "queueControl",
           "rooms", "quality", "source", "sourceImage", "sourceImageId", "bitDepth", "channels", "artId", "artistArtId",
           "queuePosition", "queueLength", "queueLoadedAhead", "queueLoadedBehind", "queueVersion", "queueAt",
           "listenTogether", "roomState", "roomListeners", "roomMode", "roomListenerFaces", "partyGuests", "poolSongs",

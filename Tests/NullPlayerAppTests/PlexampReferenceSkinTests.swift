@@ -34,6 +34,8 @@ final class PlexampReferenceSkinTests: XCTestCase {
         let skin = try PlexampSkin(url: url)
         let stage = PlexampSkinStage(skin: skin, shaders: PlexampShaderRuntime(live: false))
         PlexampFixture.apply(to: stage)
+        let words = try XCTUnwrap(PlexampLyrics(Lyrics.parse("[00:40.00]Lights along the shore\n[00:46.00]<00:46.00>Every <00:47.00>street <00:48.50>is silver\n[00:52.00]And the rain"), duration: 214))
+        PlexampSkinLyrics.show(PlexampLyricsMoment(words, at: 48), at: 48, isShown: true, stage.machine, &stage.content)
         var image: CGImage?
         for k in 0..<3 {
             PlexampFixture.advance(stage, frame: k)

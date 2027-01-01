@@ -17,6 +17,8 @@
   **Song-shaped** draws the track's loudness round the player, and seeks. **Solid** is a thick slab with the queue on its back, and **Gatefold**
   a record sleeve that opens, folds both ways and turns in your hand, with the artist and title down its spine when shut. **Diorama** stands the player out from a board you can turn, and **Scatter** cuts it into pieces to
   put where you like, or close. One choice goes for every Plexamp skin that can take it, or give each its own (#1369).
+- **Lyrics in Plexamp skins.** Skins that show lyrics now do, such as PS2 Crystal Clock, with each word lit as it is sung when the lyrics
+  are timed by the word. Press the skin's **Lyrics** key to put them up; scroll to read ahead, and click a line to go to it (#1392).
 - **A new skin with each song.** **Skins ▸ Change Skin with Each Song** changes to another of your skins, of any family,
   when a new song starts: **In Order** or **Random**. **Favorites Only** keeps it to the ones you starred. Off by default (#1364).
 
@@ -39,6 +41,8 @@
   let it go, or lifts off to pause. Other skins with parts to drag answer the mouse too (#1390).
 - **Keys in Plexamp skins are pressed where they are drawn.** In Amp Hero and other skins that shrink or move their keys, a click
   landed on another key or on none (#1389).
+- **Text in Plexamp skins sits where Plexamp puts it.** Lines are no longer rounded up to a whole point apart, and letters a skin turns or
+  shrinks, as in Raygun and Haight, line up as in Plexamp.
 - **Plexamp skins no longer stutter while music plays.** Starline Terminal's analyzer and blinking cursor stalled for up to a third of a
   second at a time, as the skin was taken to be standing still. Other skins with a blocky or slow display run smoothly too. A skin's scope
   now follows the music, where it stood still between ten updates a second (#1386).

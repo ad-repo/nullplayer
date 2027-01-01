@@ -123,7 +123,8 @@ struct PlexampSkinExpansion {
         guard count <= Self.maxNodes else {
             throw PlexampSkinLoadError(code: "PLX0003", message: "the tree is over \(Self.maxNodes) nodes")
         }
-        let (keys, layout) = try resolveStyle(node)
+        let (resolved, layout) = try resolveStyle(node)
+        let keys = resolved["type"] as? String == "lyrics" ? PlexampLyricsView.expand(resolved) : resolved
         var style = layout
         for k in Self.layoutStyleKeys where applies(k) {
             if let extra = keys[k] as? [String: Any] { style.merge(extra) { $1 } }
