@@ -207,6 +207,24 @@ fits 496 of 516 skins' displays; links (9 pt, letter-spaced) at x 210, 11 px apa
 of the other five and returns to it (Sonique's playlist, visual mode, audio controls and search
 screens show it).
 
+## The audio enhancement screen
+
+Sonique's screen 6, which *audio controls* opens, measured on k2, shockwave, metrobin, Trigun and BlueEyes
+(real Sonique 1.96 under Wine, 2027-01-01; `SoniqueSkinScene.AudioScreen` holds every position). The title and
+the graph hang from the display's top-left, the rest stands on its bottom.
+
+| Part | Colour |
+|---|---|
+| the title (Tahoma Bold 15, set a pixel tight) and the double line round it and down the left | `SystemColor_2` |
+| the graph: 20 lines 13 px apart and 100 px tall, one per slider, and its middle line; the labels and the arrows | `SystemColor_3` |
+| the curve, the boxes and the preset's name | `SystemColor_1` |
+| the presets' tab; its edge, whose line runs on across the display; the name's slot | `SystemBkColor_1`; `BorderColor`; `SystemBkColor_2` |
+
+A pure black tab or edge is not drawn, but the slot is black whatever is under it (BlueEyes). The graph's
+left is at 25 (k2, BlueEyes) to 34 px (shockwave, metrobin) from the display's, by a rule not found; NullPlayer
+draws it at 25, where 518 of 531 displays show all of it and the other 13 at least 17 lines.
+What NullPlayer leaves out and adds is in the decision record, Amendment 8.
+
 ## The navigator's drawer
 
 The *audio enhancement* drawer hangs under (or over) the console at `DRAWER_POS` and slides

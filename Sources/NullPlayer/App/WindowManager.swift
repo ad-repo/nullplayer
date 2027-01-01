@@ -8078,14 +8078,6 @@ class WindowManager {
         // would refit a restored detached Library or ProjectM that sits within the dock threshold of a
         // hidden main window (Compact Window), and overwrite its restored frame.
         relinkDockedChildWindows()
-        // Sonique holds the Equalizer's open until its skin is up, so the restore above found no window:
-        // its place waits behind that open. A skin whose drawer is the equaliser has none to move.
-        if crossesFamily, targetMode.controllerFamily == .sonique, let equalizer = preservedDetachedFrames.equalizer {
-            _ = skinSurfaceRouter?.deferUntilSkinLoads(.equalizer) { [weak self] in
-                self?.restoreDetachedWindowFrames(DetachedWindowFrames(equalizer: equalizer), crossesFamily: true)
-                self?.relinkDockedChildWindows()
-            }
-        }
 
         // Restore Compact Mode last so it captures the freshly rebuilt window set, not stale state.
         if reenterCompact { enterCompactMode() }

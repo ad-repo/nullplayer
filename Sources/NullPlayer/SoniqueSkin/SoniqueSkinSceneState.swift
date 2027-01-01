@@ -34,6 +34,9 @@ struct SoniqueSkinHostState: Equatable {
     var balance = 0.5
     var pitch = 0.5
     var eq = Array(repeating: 0.5, count: SoniqueSkinScene.eqSliders)
+    /// Whether the equaliser is on, and the preset it is set to, for the audio enhancement screen.
+    var eqEnabled = false
+    var eqPreset = ""
     /// NullPlayer's version, which the menu screen shows where Sonique's own sat.
     var version = ""
 
@@ -44,7 +47,7 @@ struct SoniqueSkinHostState: Equatable {
         case .amp: return amp
         case .balance: return balance
         case .pitch: return pitch
-        case .eqSlider(let index): return eq.indices.contains(index) ? eq[index] : nil
+        case .eqSlider(let index), .eqPoint(let index): return eq.indices.contains(index) ? eq[index] : nil
         // The shuttle turns through the track (issue #1059): a knob drag from where it is playing.
         case .shuttle: return duration > 0 ? songProgress : nil
         default: return nil
@@ -63,6 +66,8 @@ enum SoniqueSkinControl: Hashable {
     case shuttle, drawerTab, songRing, listRing
     /// The navigator drawer's knobs and EQ sliders, 0-based.
     case amp, balance, pitch, eqSlider(Int)
+    /// The audio enhancement screen's curve at one EQ slider's line, 0-based, and its other items.
+    case eqPoint(Int), audio(SoniqueSkinScene.AudioScreen.Item)
     case ball(Ball)
     /// An item of the navigator's menu screen.
     case menu(SoniqueSkinMenu.Item)
@@ -89,10 +94,10 @@ enum SoniqueSkinControl: Hashable {
 /// Which way small mode's drawer slid out, or nil while it is closed.
 enum SoniqueSmallDrawer: Equatable { case top, bottom }
 
-/// Which screen the navigator's display shows. Sonique has seven; NullPlayer keeps two in the
+/// Which screen the navigator's display shows. Sonique has seven; NullPlayer keeps three in the
 /// display and opens its own windows for the rest (decision record § *Decisions*).
 enum SoniqueSkinNavScreen: Equatable {
-    case menu, visualMode
+    case menu, visualMode, audio
     /// A screen with nothing on it but the back ball: what the render probe draws against the
     /// oracle's *setup › skins* screen, which NullPlayer does not have.
     case blank

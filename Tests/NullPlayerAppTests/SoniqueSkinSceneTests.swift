@@ -110,6 +110,63 @@ final class SoniqueSkinSceneTests: XCTestCase {
         }
     }
 
+    /// The display is 301×228 at 10,20: the graph's first line is 25 px in and 30 down, 13 px to the next, and
+    /// 100 px tall; the on/off box and the presets' row stand on its bottom, at y 248.
+    func testTheAudioScreenIsHitWhereItIsDrawn() throws {
+        let screen = try console(.audio)
+        XCTAssertNil(screen.menuEntries.first)
+        XCTAssertTrue(screen.balls.contains(.back))
+        XCTAssertEqual(hit(screen, 35, 100), .eqPoint(0))
+        XCTAssertEqual(hit(screen, 35 + 6, 100), .eqPoint(0), "the nearer line")
+        XCTAssertEqual(hit(screen, 35 + 7, 100), .eqPoint(1))
+        XCTAssertEqual(hit(screen, 35 + 19 * 13 + 5, 48), .eqPoint(19), "just outside still takes the end line")
+        XCTAssertNil(hit(screen, 35, 165), "below the graph")
+        XCTAssertEqual(hit(screen, 40, 183), .audio(.enabled))
+        XCTAssertEqual(hit(screen, 45, 230), .audio(.presets))
+        XCTAssertEqual(hit(screen, 100, 230), .audio(.reset))
+        XCTAssertEqual(hit(screen, 150, 230), .audio(.presets), "the preset's name opens the list too")
+        XCTAssertEqual(hit(screen, 213, 226), .audio(.previousPreset))
+        XCTAssertEqual(hit(screen, 226, 226), .audio(.nextPreset))
+        for other in [SoniqueSkinNavScreen.menu, .visualMode, .blank] {
+            let scene = try console(other)
+            XCTAssertNil(scene.equalizerGraph)
+            XCTAssertTrue(scene.audioScreenHits.isEmpty)
+        }
+    }
+
+    /// The graph's top is full, its bottom empty and its middle line half, as the drawer's sliders read.
+    func testTheCurveIsSetWhereItIsPressed() throws {
+        let screen = try console(.audio)
+        XCTAssertEqual(screen.equalizerValue(.eqPoint(3), atY: 50), 1)
+        XCTAssertEqual(screen.equalizerValue(.eqPoint(3), atY: 100), 0.5)
+        XCTAssertEqual(screen.equalizerValue(.eqPoint(3), atY: 150), 0)
+        XCTAssertNil(screen.equalizerValue(.play, atY: 100))
+        XCTAssertNil(try console(.menu).equalizerValue(.eqPoint(3), atY: 100))
+        // The drawer: track 4×20 at y 82 open.
+        let drawer = try navigator(open: true), handle = drawer.skin.settings.drawerSliders.handleHeight
+        XCTAssertEqual(drawer.equalizerValue(.eqSlider(0), atY: 82 + handle / 2), 1)
+        // A point reads its slider, so a press on it is a drag, not a command.
+        XCTAssertEqual(screen.state.host.dial(.eqPoint(19)), 0.5)
+    }
+
+    /// The curve meets every slider's value and never passes a peak: full sliders stay inside the graph.
+    func testTheCurveNeverLeavesTheGraph() throws {
+        var state = SoniqueSkinScene.State(mode: .navigator, navScreen: .audio)
+        let flat = [Double](repeating: 0.5, count: 20)
+        let zigzag: [Double] = (0..<20).map { $0.isMultiple(of: 2) ? 1 : 0 }
+        let step: [Double] = (0..<20).map { $0 < 10 ? 1 : 0 }
+        let rising: [Double] = (0..<20).map { Double($0) / 19 }
+        for eq in [flat, zigzag, step, rising] {
+            state.host.eq = eq
+            let scene = SoniqueSkinScene(skin: try console(.audio).skin, state: state)
+            let graph = try XCTUnwrap(scene.equalizerGraph), box = scene.equalizerCurve(in: graph).boundingBoxOfPath
+            XCTAssertEqual(box.minX, CGFloat(graph.left) + 0.5)
+            XCTAssertEqual(box.maxX, CGFloat(graph.right) + 0.5)
+            XCTAssertEqual(box.minY, CGFloat(graph.top) + 0.5 + 100 * CGFloat(1 - eq.max()!), accuracy: 0.01)
+            XCTAssertEqual(box.maxY, CGFloat(graph.top) + 0.5 + 100 * CGFloat(1 - eq.min()!), accuracy: 0.01)
+        }
+    }
+
     func testAnotherScreenHasNoMenuItemsAndABackBall() throws {
         let screen = try console(.visualMode)
         XCTAssertNil(hit(screen, 10 + 50, 20 + 80))

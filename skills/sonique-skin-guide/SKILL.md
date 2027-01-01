@@ -12,7 +12,7 @@ pattern every engine follows is `skin-subsystem-blueprint`.
 **Status:** Phase 1 (the spike) closed 2026-10-17, Phase 2 2026-10-18; public since then
 (decision record Amendment 5), behind `AppFeature.soniqueSkinMode` for editions only. `Sources/NullPlayer/SoniqueSkin/` holds the bounded loader and model,
 `SoniqueSkinScene` (layout and hit-testing, drawn from one `SoniqueSkinScene.State` the window keeps; its
-inputs in `SoniqueSkinSceneState.swift`, the visual mode screen's layout in `SoniqueSkinVisualScreen.swift`;
+inputs in `SoniqueSkinSceneState.swift`, the visual mode screen's layout in `SoniqueSkinVisualScreen.swift`, the audio enhancement screen's in `SoniqueSkinAudioScreen.swift`;
 `skin.ini` geometry read through `SoniqueSkinSettings`' typed accessors, never a key string) and `SoniqueSkinRenderer` (the modes, the navigator's screens, Sonique's glyphs and its lettering, `SoniqueSkinText`, each in its own `SoniqueSkinRenderer*.swift`); `Windows/SoniqueSkin/` the
 one window in three modes, sized to the skin keeping its top-left; each skin load then brings every window back within reach (`SkinFileMainWindow.presentOnScreen`, `ensureAllWindowsOnScreen`). `PlayerUIMode.sonique` routes it. The harness is a census, a render probe
 and an oracle: real Sonique 1.96 under Wine, scripted to capture any skin in any mode
@@ -43,10 +43,10 @@ is a regression by definition. `skin-subsystem-blueprint` § *The rule that outr
   and colours with NullPlayer's items; visual mode hosts the shared effects surface (S16), whose
   ⌘↓/⌘↑ pick the effect and ⌘→/⌘← step inside it while plain arrows stay seek and volume (the
   standard visualization keys, [visualizations](../visualizations/SKILL.md) § *Standard keys*); playlist and
-  library are NullPlayer's windows beside the player; the drawer is the equaliser. **The other skin
+  library are NullPlayer's windows beside the player; the audio enhancement screen and the drawer are the equaliser. **The other skin
   families are the template:** a surface the skin draws itself never gets a NullPlayer window too
-  (NullPlayer's EQ window opens only for a skin whose drawer shows no equaliser; WMP's `revealSkinSurface` is the model). What must look
-  like Sonique is bounded: the menu screen, status line, progress rings, knob strips and the drawer.
+  (NullPlayer's EQ window never opens here; WMP's `revealSkinSurface` is the model). What must look
+  like Sonique is bounded: the menu and audio enhancement screens, status line, progress rings, knob strips and the drawer.
   Locked in `docs/sonique/phase-0-decision-record.md` § *Decisions*; changing it means amending that
   record.
 
@@ -59,12 +59,10 @@ is a regression by definition. `skin-subsystem-blueprint` § *The rule that outr
 | Shared files | only through a gated seam, recorded in this skill |
 
 - **The equaliser seam:** the shared `SkinSurfaceRouter` (`App/MainWindowProviding.swift`).
-  `SoniqueSkinMainWindowController` conforms and draws `.equalizer` only, and only for a skin whose
-  drawer shows the sliders (`SoniqueSkin.drawsEqualizer`): `WindowManager.routeSkinSurface` then sends
-  every Equalizer show and toggle, and `isEqualizerVisible`, to the drawer (`revealEqualizer(toggle:)`).
-  For the other skins (42 of 535) NullPlayer's EQ window opens. `carryEqualizer` keeps an open
-  equaliser open across a skin switch, a drawer out of sight in mid or small mode included, and `deferUntilSkinLoads` holds an open until the first skin is
-  up, with the place of an Equalizer dragged away from the player on a switch into the family (`performReloadUI`). The playlist and library stay NullPlayer's.
+  `SoniqueSkinMainWindowController` conforms and draws `.equalizer` only, so the conformance is the
+  family gate: `WindowManager.routeSkinSurface` sends every Equalizer show and toggle, and
+  `isEqualizerVisible`, to the audio enhancement screen and the drawer (`revealEqualizer(toggle:)`); the playlist and library stay
+  NullPlayer's. A mode switch closes NullPlayer's EQ window, so none survives into the family.
 
 - Never teach another family's types about `.sgf`; never share a loader with another family.
 - Never use another family's artwork as a default. A skin that omits an entry falls back to that

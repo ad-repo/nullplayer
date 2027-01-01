@@ -51,8 +51,9 @@ skin shows; it also supplies any part a skin omits. The window has Sonique's thr
 navigator, mid and small — switched by the skin's balls or **Skins > Sonique > Mode**. The
 navigator's menu screen opens the Playlist Editor, Library Browser and NullPlayer's windows; its
 visual mode screen hosts the effects (Spikes, Bars, Ambience, Cava, vis_classic), stepped by the
-up/down rocker, which elsewhere pages an open Playlist Editor; the drawer is the equalizer, and the
-Equalizer menu item opens it instead of a separate window. The drawer's amp, balance and pitch knobs
+up/down rocker, which elsewhere pages an open Playlist Editor; **audio controls** and the
+Equalizer menu item open the equalizer in the display (a curve to drag, an on/off box, presets) and the drawer's
+sliders, instead of a separate window. The drawer's amp, balance and pitch knobs
 show the current preamp, balance and speed but cannot be turned. See `skills/sonique-skin-guide`.
 
 ### Plexamp skins

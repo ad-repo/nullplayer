@@ -491,7 +491,7 @@ Sonique 1.x skins are drawn in all three of Sonique's modes — the navigator, m
 2. **Load Skin...** installs an `.sgf` and switches to it.
 3. Pick an installed skin from **Skins > Sonique**, and a mode from **Skins > Sonique > Mode**; **Remove “name”...** deletes NullPlayer's copy and returns to the built-in skin.
 
-The navigator's menu screen opens NullPlayer's Playlist Editor, Library Browser and other windows; the visual mode screen shows NullPlayer's effects, stepped with the up/down rocker; the drawer is the equalizer, or NullPlayer's Equalizer window in a skin whose drawer doesn't show one.
+The navigator's menu screen opens NullPlayer's Playlist Editor, Library Browser and other windows; the visual mode screen shows NullPlayer's effects, stepped with the up/down rocker; **audio controls** opens the equalizer, a curve you drag in the display, over the drawer's sliders.
 
 ### Plexamp 5 (`.plexampskin`)
 

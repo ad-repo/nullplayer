@@ -10,16 +10,8 @@ struct SoniqueSkinImporter: SkinFileCatalogue {
     let folder: SkinInstallFolder
     let selection: SkinSelection
 
-    #if DEBUG
-    /// Where a test that drives the app's own mode switch keeps its skins, never the user's folder.
-    static var debugFolderForTesting: URL?
-    #endif
-
     init(directoryURL: URL? = nil, defaults: UserDefaults = .standard, fileManager: FileManager = .default) {
         selection = SkinSelection(key: "soniqueSkinName", defaults: defaults)
-        #if DEBUG
-        let directoryURL = directoryURL ?? Self.debugFolderForTesting
-        #endif
         folder = SkinInstallFolder("SoniqueSkins", at: directoryURL, fileManager: fileManager)
     }
 

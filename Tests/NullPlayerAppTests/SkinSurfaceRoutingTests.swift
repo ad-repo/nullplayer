@@ -166,16 +166,14 @@ final class SkinSurfaceRoutingTests: XCTestCase {
 
     // MARK: - Sonique
 
-    /// The navigator's drawer is the equaliser in a skin whose drawer shows it: a toggle goes to the navigator and opens
-    /// it, a second toggle closes it, and a show (the restore path) never changes the mode the user
+    /// The audio enhancement screen and the drawer are the equaliser in every skin: a toggle goes to the
+    /// navigator and opens them, a second toggle closes it, and a show (the restore path) never changes the mode the user
     /// left. The playlist and the library are NullPlayer's.
-    func testSoniqueRoutesTheEqualizerToTheNavigatorDrawer() throws {
+    func testSoniqueRoutesTheEqualizerToItsOwnScreen() throws {
         let saved = UserDefaults.standard.object(forKey: SoniqueSkinMainWindowController.modeKey)
         defer { UserDefaults.standard.set(saved, forKey: SoniqueSkinMainWindowController.modeKey) }
         let controller = SoniqueSkinMainWindowController()
         defer { controller.prepareForUITeardown(); controller.window?.close() }
-        controller.skinLoad.cancel()
-        controller.present(nil, error: nil)
         let router: SkinSurfaceRouter = controller
 
         XCTAssertTrue(router.drawsSurface(.equalizer))
@@ -192,122 +190,71 @@ final class SkinSurfaceRoutingTests: XCTestCase {
         XCTAssertTrue(router.isShowingSurface(.equalizer))
         router.revealSurface(.equalizer, toggle: true, restoredFrame: nil)
         XCTAssertFalse(router.isShowingSurface(.equalizer))
-        XCTAssertFalse(router.deferUntilSkinLoads(.equalizer) { XCTFail("the skin is up: nothing to wait for") })
-
-        // A drawer of a few pixels shows no slider: NullPlayer's window is the equaliser, and the
-        // drawer left open by nothing but the last skin is closed.
-        let skin = try SoniqueSkinSceneTests.navigatorSkin(drawer: (0, 0, 15, 11))
-        controller.present((skin, URL(fileURLWithPath: "/tiny.sgf")), error: nil)
-        XCTAssertFalse(router.drawsSurface(.equalizer))
-        XCTAssertFalse(router.isShowingSurface(.equalizer))
-        XCTAssertFalse(router.deferUntilSkinLoads(.equalizer) { XCTFail("the skin is up: nothing to wait for") })
-        controller.present(nil, error: nil)
-        XCTAssertTrue(router.drawsSurface(.equalizer))
+        XCTAssertFalse(router.deferUntilSkinLoads(.equalizer) { XCTFail("Sonique never defers") })
     }
 
-    /// An open equaliser stays open across a skin switch, as the drawer or as NullPlayer's window, in a
-    /// mode that shows no drawer too; one never opened stays closed.
-    func testSoniqueCarriesTheEqualizerAcrossASkinSwitch() throws {
-        let manager = WindowManager.shared
-        let savedMode = UserDefaults.standard.object(forKey: SoniqueSkinMainWindowController.modeKey)
-        let uiMode = manager.uiMode
-        manager.teardownModeDependentWindows()
-        manager.uiMode = .sonique
-        defer {
-            manager.teardownModeDependentWindows()
-            manager.uiMode = uiMode
-            UserDefaults.standard.set(savedMode, forKey: SoniqueSkinMainWindowController.modeKey)
-        }
-        manager.showMainWindow()
-        let controller = try XCTUnwrap(manager.mainWindowController as? SoniqueSkinMainWindowController)
+    /// A skin whose drawer is a few pixels (shockwave's) still has the equaliser, on its screen, and
+    /// NullPlayer's window stays shut. Going back to the menu with the drawer left out counts as open only
+    /// where the sliders are seen on it.
+    func testASoniqueSkinWithoutADrawerHasTheEqualizerOnItsScreen() throws {
+        let saved = UserDefaults.standard.object(forKey: SoniqueSkinMainWindowController.modeKey)
+        defer { UserDefaults.standard.set(saved, forKey: SoniqueSkinMainWindowController.modeKey) }
+        let controller = SoniqueSkinMainWindowController()
+        defer { controller.prepareForUITeardown(); controller.window?.close() }
         controller.skinLoad.cancel()
+        controller.mode = .navigator
+        let view = try XCTUnwrap(controller.window?.contentView as? SoniqueSkinMainView)
         let tiny = try SoniqueSkinSceneTests.navigatorSkin(drawer: (0, 0, 15, 11))
-        let showTiny = { controller.present((tiny, URL(fileURLWithPath: "/tiny.sgf")), error: nil) }
-        let showDrawer = { controller.present(nil, error: nil) }
-        let windowShown = { manager.nativeWindow(for: .equalizer)?.isVisible == true }
 
-        controller.mode = .navigator
-        showDrawer()
-        showTiny()
-        XCTAssertFalse(windowShown(), "never opened")
+        for (skin, countsDrawer) in [(tiny, false), (SoniqueSkin.defaultSkin, true)] {
+            controller.present((skin, URL(fileURLWithPath: "/skin.sgf")), error: nil)
+            XCTAssertTrue(controller.drawsSurface(.equalizer))
+            XCTAssertFalse(controller.isEqualizerShowing)
+            view.onCommand?(.menu(.audio))
+            XCTAssertEqual(view.state.navScreen, .audio)
+            XCTAssertTrue(view.state.navDrawerOpen)
+            XCTAssertTrue(controller.isEqualizerShowing)
 
-        showDrawer()
-        manager.showEqualizer()
-        XCTAssertTrue(controller.isEqualizerShowing)
-        showTiny()
-        XCTAssertTrue(windowShown(), "drawer to window")
-        let window = try XCTUnwrap(manager.nativeWindow(for: .equalizer))
-        window.setFrameOrigin(NSPoint(x: window.frame.minX + 40, y: window.frame.minY))
-        let frame = window.frame
-        showTiny()
-        XCTAssertEqual(window.frame, frame, "a window already open is left where it is")
-        showDrawer()
-        XCTAssertFalse(windowShown())
-        XCTAssertTrue(controller.isEqualizerShowing, "window to drawer")
+            view.onCommand?(.ball(.back))
+            XCTAssertEqual(view.state.navScreen, .menu)
+            XCTAssertEqual(controller.isEqualizerShowing, countsDrawer)
+            if !countsDrawer { controller.revealEqualizer(toggle: true) }
+            controller.revealEqualizer(toggle: true)
+            XCTAssertFalse(controller.isEqualizerShowing)
+            XCTAssertEqual(view.state.navScreen, .menu)
+            XCTAssertFalse(view.state.navDrawerOpen)
+        }
 
-        showTiny()
-        controller.mode = .mid
-        showDrawer()
-        XCTAssertFalse(windowShown())
-        XCTAssertEqual(controller.mode, .mid)
-        XCTAssertFalse(controller.isEqualizerShowing, "out of sight in mid mode")
-        showTiny()
-        XCTAssertTrue(windowShown(), "and back")
-        manager.toggleEqualizer()
-        showDrawer()
-        controller.mode = .navigator
-        XCTAssertFalse(controller.isEqualizerShowing, "closed stays closed")
+        // Closing it from another screen leaves that screen up.
+        view.state.navScreen = .visualMode
+        view.state.navDrawerOpen = true
+        controller.revealEqualizer(toggle: true)
+        XCTAssertEqual(view.state.navScreen, .visualMode)
+        XCTAssertFalse(view.state.navDrawerOpen)
     }
 
-    /// A switch into Sonique opens the Equalizer only once the skin is up: one that was dragged away from
-    /// the player comes back where it was, at its own size, and a skin with the drawer opens no window.
-    func testSwitchingIntoSoniqueKeepsADetachedEqualizersPlace() async throws {
-        let manager = WindowManager.shared
-        let defaults = UserDefaults.standard
-        let selection = SoniqueSkinImporter().selection
-        let savedMode = defaults.object(forKey: SoniqueSkinMainWindowController.modeKey)
-        let savedSkin = defaults.object(forKey: selection.key)
-        let uiMode = manager.uiMode
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        try SoniqueSkinSceneTests.navigatorSGF(drawer: (0, 0, 15, 11)).write(to: folder.appendingPathComponent("tiny.sgf"))
-        try SoniqueSkinSceneTests.navigatorSGF().write(to: folder.appendingPathComponent("drawer.sgf"))
-        SoniqueSkinImporter.debugFolderForTesting = folder
-        defer {
-            manager.teardownModeDependentWindows()
-            manager.uiMode = uiMode
-            defaults.set(savedMode, forKey: SoniqueSkinMainWindowController.modeKey)
-            defaults.set(savedSkin, forKey: selection.key)
-            SoniqueSkinImporter.debugFolderForTesting = nil
-            try? FileManager.default.removeItem(at: folder)
+    /// The screen's items on the engine: the box, the curve, the arrows round the presets and reset.
+    func testSoniquesAudioScreenSetsTheEqualizer() throws {
+        let engine = AudioEngine(), presets = EQPreset.allPresets
+        EQPreset.flat.apply(to: engine)
+        XCTAssertEqual(SoniqueSkinAudioEngineHost.snapshot(engine, blinkersLit: false).eqPreset, "Flat")
+        SoniqueSkinAudioEngineHost.stepEQPreset(by: -1, engine)
+        XCTAssertEqual(engine.matchingEQPreset()?.name, presets.last?.name)
+        SoniqueSkinAudioEngineHost.stepEQPreset(by: 1, engine)
+        XCTAssertEqual(engine.matchingEQPreset()?.name, "Flat")
+
+        for (step, lands) in [(1, presets.first), (-1, presets.last)] {
+            SoniqueSkinAudioEngineHost.setDial(.eqPoint(4), to: 1.4, engine)
+            let state = SoniqueSkinAudioEngineHost.snapshot(engine, blinkersLit: false)
+            XCTAssertEqual(state.eq[4], 1, accuracy: 0.001)
+            XCTAssertEqual(state.eqPreset, "Custom")
+            SoniqueSkinAudioEngineHost.stepEQPreset(by: step, engine)
+            XCTAssertEqual(engine.matchingEQPreset()?.name, lands?.name)
         }
-        let area = try XCTUnwrap(NSScreen.main).visibleFrame
 
-        for (name, opensWindow) in [("tiny", true), ("drawer", false)] {
-            manager.teardownModeDependentWindows()
-            manager.uiMode = .classic
-            defaults.set(SoniqueSkin.Mode.navigator.rawValue, forKey: SoniqueSkinMainWindowController.modeKey)
-            selection.select(name)
-            manager.showMainWindow()
-            manager.mainWindowController?.window?.setFrameTopLeftPoint(NSPoint(x: area.minX + 20, y: area.maxY - 20))
-            manager.showEqualizer()
-            let classic = try XCTUnwrap(manager.nativeWindow(for: .equalizer))
-            classic.setFrameOrigin(NSPoint(x: area.maxX - classic.frame.width - 60, y: area.minY + 90))
-            let left = classic.frame
-
-            manager.reloadUI(to: .sonique)
-            let controller = try XCTUnwrap(manager.mainWindowController as? SoniqueSkinMainWindowController)
-            XCTAssertNil(manager.nativeWindow(for: .equalizer), "\(name): held until the skin is up")
-            for _ in 0..<500 where controller.loadedSkinURL == nil { try await Task.sleep(nanoseconds: 10_000_000) }
-            XCTAssertEqual(controller.loadedSkinURL?.lastPathComponent, "\(name).sgf")
-
-            let window = manager.nativeWindow(for: .equalizer)
-            XCTAssertEqual(window?.isVisible == true, opensWindow, name)
-            XCTAssertEqual(controller.isEqualizerShowing, !opensWindow, name)
-            guard let window else { continue }
-            XCTAssertEqual(window.frame.minX, left.minX, accuracy: 0.5, name)
-            XCTAssertEqual(window.frame.maxY, left.maxY, accuracy: 0.5, name)
-            XCTAssertFalse(controller.window?.childWindows?.contains(window) == true, "\(name): not docked to the player")
+        for on in [true, false] {
+            engine.setEQEnabled(on)
+            XCTAssertEqual(SoniqueSkinAudioEngineHost.snapshot(engine, blinkersLit: false).eqEnabled, on)
         }
     }
 }

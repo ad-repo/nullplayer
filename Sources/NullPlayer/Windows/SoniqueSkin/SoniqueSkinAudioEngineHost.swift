@@ -34,7 +34,17 @@ enum SoniqueSkinAudioEngineHost {
         state.balance = Double(engine.balance / 2 + 0.5)
         state.pitch = log2(Double(engine.playbackSpeed)) / speedOctaves + 0.5
         state.eq = (0..<SoniqueSkinScene.eqSliders).map { Double(engine.getEQBand(band(forSlider: $0, engine)) / 24 + 0.5) }
+        state.eqEnabled = engine.isEQEnabled()
+        state.eqPreset = engine.matchingEQPreset()?.name ?? "Custom"
         return state
+    }
+
+    /// Sets the equaliser to the built-in preset `step` places along from the one it is set to, round the
+    /// ends; from a curve no preset makes, to the first or the last.
+    static func stepEQPreset(by step: Int, _ engine: AudioEngine) {
+        let presets = EQPreset.allPresets, current = engine.matchingEQPreset()
+        let index = current.flatMap { preset in presets.firstIndex { $0.id == preset.id } } ?? (step > 0 ? -1 : 0)
+        presets[(index + step + presets.count) % presets.count].apply(to: engine)
     }
 
     /// A dial turned to `value` (0–1), as NullPlayer's control (decision record § *Control mapping*):
@@ -46,7 +56,7 @@ enum SoniqueSkinAudioEngineHost {
         case .volume: engine.volume = Float(v)
         case .shuttle:
             if let time = seekTime(for: v, duration: seekableDuration(engine)) { engine.seek(to: time) }
-        case .eqSlider(let slider): engine.setEQBand(band(forSlider: slider, engine), gain: Float((v - 0.5) * 24))
+        case .eqSlider(let slider), .eqPoint(let slider): engine.setEQBand(band(forSlider: slider, engine), gain: Float((v - 0.5) * 24))
         default: break
         }
     }
