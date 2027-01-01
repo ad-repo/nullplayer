@@ -18,7 +18,7 @@ final class PlexampSkinHost {
     }
 
     /// The desktop state Plexamp opens in: the queue beside the player, as its Side by Side is by default.
-    static func registerDefaults() {
+    nonisolated static func registerDefaults() {
         UserDefaults.standard.register(defaults: [besideKey: true, PlexampSkinSounds.key: true])
     }
 

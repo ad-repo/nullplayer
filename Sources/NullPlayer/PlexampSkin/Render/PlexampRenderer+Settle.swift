@@ -56,7 +56,29 @@ extension PlexampRenderer {
             default: break
             }
         }
-        node.visit { walk([$0.properties, $0.blocks, $0.when]) }
+        node.visit { n in
+            Self.drawnInputs(n).forEach(take)
+            walk([n.properties, n.blocks, n.when])
+        }
         return found.sorted()
+    }
+
+    /// The inputs a built-in node draws with that none of its properties names (`PlexampRenderer+Controls`).
+    private static func drawnInputs(_ n: PlexampNode) -> [String] {
+        switch n.type {
+        case "seek": return ["progress"]
+        case "seekprint": return ["progress", "seekprint"]
+        case "volume": return ["volume"]
+        case "rating": return ["rating", "ratingStyle"]
+        case "spectrum": return ["spectrum", "peaks"]
+        case "spinner": return ["dark", "realTime"]
+        case "button":
+            switch n.properties["action"] as? String {
+            case "shuffle": return ["shuffled"]
+            case "repeat": return ["repeat"]
+            default: return []
+            }
+        default: return []
+        }
     }
 }

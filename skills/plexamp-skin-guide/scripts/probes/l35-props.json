@@ -977,7 +977,7 @@
       "count": 2,
       "item": {
        "type": "box",
-       "fill": "=item.index >= 0 && item.index < item.count && item.count == 2 && item.current == (item.rel == 0) && item.played == (item.rel < 0) && abs(item.at - float(item.rel)) < 1.0 ? #20a020 : #ff0000",
+       "fill": "=item.index >= 0 && item.index < item.count && item.count == min(2, queueLength - queuePosition + 1) && item.current == (item.rel == 0) && item.played == (item.rel < 0) && abs(item.at - float(item.rel)) < 1.0 ? #20a020 : #ff0000",
        "style": {
         "width": 60,
         "height": 14,

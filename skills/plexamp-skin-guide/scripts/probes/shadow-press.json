@@ -1,0 +1,47 @@
+{
+ "format": 0,
+ "name": "Shadow press",
+ "author": {
+  "name": "NullPlayer reference"
+ },
+ "scale": false,
+ "landscape": "root",
+ "program": "state float a; state float b; void main() {}",
+ "root": {
+  "type": "box",
+  "fill": "#808080",
+  "style": {
+   "flex": 1
+  },
+  "children": [
+   {
+    "type": "button",
+    "action": "flip:a",
+    "label": "a",
+    "fill": "=a > 0.5 ? #00ff00 : #ff0000",
+    "style": {
+     "position": "absolute",
+     "left": 100,
+     "top": 100,
+     "width": 40,
+     "height": 40
+    }
+   },
+   {
+    "type": "button",
+    "action": "flip:b",
+    "label": "b",
+    "fill": "=b > 0.5 ? #00ff00 : #ff0000",
+    "style": {
+     "position": "absolute",
+     "left": 100,
+     "top": 220,
+     "width": 40,
+     "height": 40
+    },
+    "shadow": "#0000ff",
+    "shadowX": 60
+   }
+  ]
+ }
+}

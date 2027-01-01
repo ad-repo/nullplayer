@@ -198,6 +198,8 @@ final class PlexampControlTests: XCTestCase {
         XCTAssertEqual(crop(1), CGRect(x: 280, y: 30, width: 80, height: 80), "twice the face, round its middle")
         XCTAssertEqual(crop(0.5).width, sqrt(200 * 80), accuracy: 0.01, "a steady zoom")
         XCTAssertEqual(crop(1, 4), CGRect(x: 240, y: 0, width: 160, height: 160), "kept inside the picture")
+        XCTAssertEqual(PlexampFace.crop(size, aspect: 1, face: CGRect(x: 280, y: 40, width: 120, height: 120), zoom: 1, margin: 1.8),
+                       CGRect(x: 200, y: 0, width: 200, height: 200), "a face too large to zoom on still pulls the crop across")
         XCTAssertNil(PlexampFace.biggest(in: PlexampFixture.cover), "hills have none")
     }
 
@@ -256,5 +258,69 @@ final class PlexampControlTests: XCTestCase {
         var words: [String] = []
         stage.lastScene?.visit { if $0.type == "text" { words.append($0.textWords) } }
         XCTAssertEqual(words.first?.hasPrefix("<>"), true, "\(words)")
+    }
+
+    /// As pressed in Plexamp 5.1.0-beta.6 (`probes/shadow-press.json`): a key drawn away with its shadow keeps its own place for a press.
+    func testAShadowedKeyIsPressedWhereLayoutPutIt() throws {
+        wear(try skin([["type": "button", "action": "next", "label": "N", "fill": "#ff0000", "shadow": "#0000ff", "shadowX": 30,
+                        "style": at(0, 0, 20, 20)]]))
+        func hit(_ x: CGFloat) throws -> PlexampSceneNode? {
+            view.hit(view.convert(try place(CGPoint(x: x, y: 10)), from: nil))?.node
+        }
+        XCTAssertNil(try hit(40), "not where it is drawn, fallen with its shadow")
+        XCTAssertNotNil(try hit(10))
+    }
+
+    /// `settle` on a feedback node that holds a seek bar: the bar's position is something it reads, so it moves on.
+    func testASeekBarInASettledTrailMovesOn() throws {
+        let trail: [String: Any] = ["type": "feedback", "settle": 3, "decay": 0.9, "style": at(0, 0, 100, 20),
+                                    "children": [["type": "seek", "style": at(0, 0, 100, 20)]]]
+        let stage = PlexampSkinStage(skin: try skin([trail]))
+        func frame(_ t: Double) throws -> Data? {
+            stage.machine.inputs["realTime"] = .float(t); stage.machine.inputs["time"] = .float(t)
+            stage.machine.inputs["realDt"] = .float(1.0 / 60); stage.machine.inputs["dt"] = .float(1.0 / 60)
+            return try XCTUnwrap(stage.frame(window: CGSize(width: 100, height: 20), pixelRatio: 1)).dataProvider?.data as Data?
+        }
+        stage.machine.inputs["progress"] = .float(0.2)
+        _ = try frame(1)
+        _ = try frame(2)
+        let held = try frame(4.2)
+        XCTAssertEqual(try frame(5), held, "held once it has settled")
+        stage.machine.inputs["progress"] = .float(0.6)
+        XCTAssertNotEqual(try frame(6), held, "the bar has moved")
+    }
+
+    /// An entry's key whose `when` and text read `disabled` see the state the renderer gives it, and a key that only names
+    /// the word in a label is still dimmed when disabled.
+    func testAKeysChildrenReadItsDisabledState() throws {
+        let key: [String: Any] = ["type": "button", "action": "next", "fill": "#0000ff", "style": at(0, 0, 20, 20),
+                                  "children": [["type": "box", "when": "=disabled", "fill": "#ff0000", "style": at(0, 0, 20, 20)]]]
+        let stage = PlexampSkinStage(skin: try skin([key]))
+        stage.machine.inputs["nextControl"] = .int(1)
+        XCTAssertEqual(try red(stage.frame(window: CGSize(width: 40, height: 40), pixelRatio: 1), 10, 10), 255, "its child is shown")
+        let label: [String: Any] = ["type": "button", "action": "next", "label": "disabled", "fill": "#ff0000", "style": at(0, 0, 20, 20)]
+        let dimmed = PlexampSkinStage(skin: try skin([label]))
+        dimmed.machine.inputs["nextControl"] = .int(1)
+        XCTAssertEqual(try red(dimmed.frame(window: CGSize(width: 40, height: 40), pixelRatio: 1), 2, 2), 89, "a label is no input")
+    }
+
+    /// A stroke reaches as far as its widest state, for the layer that holds it.
+    func testAStrokeReachesItsWidestState() throws {
+        let stage = PlexampSkinStage(skin: try skin([["type": "box", "stroke": "#0000ff", "strokeWidth": 2, "hovered": ["strokeWidth": 20],
+                                                      "opacity": 0.5, "style": at(20, 20, 40, 40)]]))
+        _ = stage.frame(window: CGSize(width: 100, height: 100), pixelRatio: 1)
+        XCTAssertEqual(stage.lastScene?.root.children.first?.strokeReach, 10)
+    }
+
+    /// A `glyphs` program that moves nothing draws a text where plain drawing does, its leading cell padding included.
+    func testAnIdentityGlyphProgramDrawsTextWhereItIs() throws {
+        for align in ["left", "center", "right"] {
+            func picture(_ more: [String: Any]) throws -> Data? {
+                let text: [String: Any] = ["type": "text", "text": "夜の海", "size": 18, "fallback": "mono", "align": align, "style": at(0, 0, 200, 40)]
+                let stage = PlexampSkinStage(skin: try skin([text.merging(more) { $1 }]))
+                return try XCTUnwrap(stage.frame(window: CGSize(width: 200, height: 40), pixelRatio: 1)).dataProvider?.data as Data?
+            }
+            XCTAssertEqual(try picture(["glyphs": "void item(int i, int n, out Glyph p) { }"]), try picture([:]), align)
+        }
     }
 }

@@ -1074,6 +1074,8 @@ class WindowManager {
     
     /// Register default preference values
     private func registerPreferenceDefaults() {
+        // Read by the Plexamp menu before any Plexamp skin is worn, so registered here and not by the controller.
+        PlexampSkinHost.registerDefaults()
         UserDefaults.standard.register(defaults: [
             "timeDisplayMode": TimeDisplayMode.elapsed.rawValue,
             "timeDisplayNumberSystem": TimeDisplayNumberSystem.modernDefault.rawValue,
