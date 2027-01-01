@@ -2,20 +2,34 @@ import CoreGraphics
 import CYoga
 import Foundation
 
+/// The row a repeat's item stands for: a queue's entry by its place in the queue, or a line or word of lyrics.
+enum PlexampRowSource {
+    case queue(Int)
+    case lyric(PlexampLyricEntry)
+}
+
 /// One node as laid out for a frame: a tree node, the queue entry it stands for inside a repeat,
 /// and where it sits, in the skin's points from its top left.
 final class PlexampSceneNode {
     let node: PlexampNode
     /// The entry, as `item` reads it, for a node inside a repeat's item.
     let entry: PlexampValue?
+    /// What the repeat's item stands for; nil outside a repeat's item.
+    let source: PlexampRowSource?
     /// The entry's place in the queue; nil outside a queue repeat's item.
-    let queueIndex: Int?
+    var queueIndex: Int? { if case .queue(let index) = source { return index } else { return nil } }
     /// The line or word of the lyrics it stands for; nil outside a lyrics repeat's item.
-    let lyric: PlexampLyricEntry?
+    var lyric: PlexampLyricEntry? { if case .lyric(let entry) = source { return entry } else { return nil } }
     /// A row of a held list that lies outside it: drawn, but a press there isn't its.
     var isOutOfReach = false
     /// Which entry it stands for, for what is kept of it from frame to frame: nil outside a repeat's item.
-    var entryKey: Int? { queueIndex ?? lyric?.key }
+    var entryKey: Int? {
+        switch source {
+        case .queue(let index): return index
+        case .lyric(let entry): return entry.key
+        case nil: return nil
+        }
+    }
     /// A text's words as they are sung, with a `sung`, `eachWord` or `glyphs` to show it.
     var sung: [PlexampLyricsMoment.Sung]?
     var children: [PlexampSceneNode] = []
@@ -35,8 +49,7 @@ final class PlexampSceneNode {
     init(node: PlexampNode, entry: PlexampValue?, lyric: PlexampLyricEntry? = nil) {
         self.node = node
         self.entry = entry
-        self.lyric = lyric
-        queueIndex = lyric == nil ? entry.map { PlexampBuiltins.member($0, "queueIndex").whole } : nil
+        source = lyric.map { .lyric($0) } ?? entry.map { .queue(PlexampBuiltins.member($0, "queueIndex").whole) }
     }
 
     var type: String { node.type }

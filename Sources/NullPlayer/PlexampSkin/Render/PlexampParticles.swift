@@ -20,7 +20,8 @@ struct PlexampParticle: Equatable {
 /// frame; with `persist` each item keeps its own across frames (`language.md` § *Items*).
 final class PlexampItemProgram {
     private let item: PlexampCompiledFunction
-    private let source: String
+    /// The member names the program uses (`p.alpha` is `alpha`), found once for `unset`.
+    private let members: Set<String>
     private let recordIndex: Int
     private let helpers = PlexampFunctionTable()
     /// The carries' slots in the machine and their declared starting values.
@@ -52,14 +53,15 @@ final class PlexampItemProgram {
         }
         guard let item else { throw PlexampSyntaxError(message: "an item program has no item()", position: .init(line: 1, column: 1)) }
         self.item = item
-        self.source = source
+        members = Set(source.split(separator: ".", omittingEmptySubsequences: false).dropFirst()
+            .map { String($0.prefix { $0.isLetter || $0.isNumber || $0 == "_" }) })
         recordIndex = index
         self.carries = carries
     }
 
     /// What a glyph's or a word's `field` is where the program left it alone: `plain`, or 0 in one that sets it for others
     /// (measured in Plexamp 5.1.0-beta.6).
-    func unset(_ field: String, _ plain: Double) -> Double { source.contains(".\(field)") ? 0 : plain }
+    func unset(_ field: String, _ plain: Double) -> Double { members.contains(field) ? 0 : plain }
 
     /// Starts a frame: every carry at its declared value.
     func begin(_ machine: PlexampMachine) {

@@ -7,7 +7,7 @@ final class PlexampSkinLyrics {
     /// Whether a skin's `lyrics` key has them up (`lyricsOn`): kept for every skin.
     static let shownKey = "plexampLyricsOn"
 
-    /// The skin on reads them (`PlexampSkin.readsLyrics`): for no other are they looked up.
+    /// Whether the skin reads them (`PlexampSkin.readsLyrics`): for no other are they looked up.
     var isRead = false
     private var track: Track?
     private var found: Lyrics?

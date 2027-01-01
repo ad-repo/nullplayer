@@ -103,6 +103,27 @@ final class PlexampLyricsTests: XCTestCase {
         XCTAssertEqual(try XCTUnwrap(rows.first { $0.lyric?.index == 4 }).frame.midY, 400 * 0.38, accuracy: 0.6)
     }
 
+    func testAWordIsFoundInUpperCase() throws {
+        // Upper case spells "ß" as "SS", which is still found as that word.
+        let made = try lyrics("[00:10.00]<00:10.00>Straße <00:11.00>ende")
+        let sung = PlexampLyricsMoment(made, at: 11.5).sung(made.lines[1], in: "STRASSE ENDE")  // lines[0] is the rest before it
+        XCTAssertEqual(sung.count, 2, "each word keeps its slot")
+        XCTAssertEqual(sung.map(\.rel), [-1, 0])
+        XCTAssertEqual(sung[0].lit, 1)
+        XCTAssertEqual(sung[1].lit, 1.0 / 3, accuracy: 0.001)
+    }
+
+    func testReadsLyricsOnlyWhereASkinReadsThem() throws {
+        func reads(_ json: String) throws -> Bool {
+            let package = PlexampSkinPackage(url: URL(fileURLWithPath: "/l.json"), name: "l",
+                                             json: try XCTUnwrap(JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any]))
+            return try PlexampSkin(package: package).readsLyrics
+        }
+        XCTAssertFalse(try reads(#"{ "name": "Lyrics Skin", "description": "Shows the lyrics", "root": { "type": "box" } }"#))
+        XCTAssertTrue(try reads(#"{ "name": "l", "program": "out bool t; void main() { t = lyricsOn; }", "root": { "type": "box" } }"#))
+        XCTAssertTrue(try reads(#"{ "name": "l", "root": { "type": "text", "text": "{line}" } }"#))
+    }
+
     func testEvenLinesAndASmallestSize() {
         var style = PlexampTextStyle()
         style.size = 30; style.lines = 3

@@ -35,6 +35,16 @@ final class PlexampParticlesTests: XCTestCase {
         XCTAssertEqual(second.map(\.y), [1, 1, 1], "and each keeps its own into the next frame")
     }
 
+    /// `unset` is about a field the program names, as a whole member name: `alphaScale` doesn't name `alpha`.
+    func testUnsetReadsWholeMemberNames() throws {
+        let machine = try PlexampSkinProgram.makeMachine(program: "", library: nil, settings: [], published: [])
+        let program = try PlexampItemProgram(source: "void item(int i, int n, out Glyph p) { p.alphaScale = 2.0; p.dx = 1.0; }", machine: machine)
+        XCTAssertEqual(program.unset("alpha", 1), 1, "the program never sets alpha")
+        XCTAssertEqual(program.unset("alphaScale", 1), 0)
+        XCTAssertEqual(program.unset("dx", 1), 0)
+        XCTAssertEqual(program.unset("scale", 1), 1)
+    }
+
     /// Two nodes' helpers of one name, and the skin's own, each stay their own; one may be defined after its caller.
     func testHelpersDoNotCollide() throws {
         let machine = try PlexampSkinProgram.makeMachine(program: "float k() { return 1.0; } out float y; void main() { y = k(); }",

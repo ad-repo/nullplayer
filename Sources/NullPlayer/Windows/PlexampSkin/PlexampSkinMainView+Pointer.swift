@@ -218,13 +218,15 @@ extension PlexampSkinMainView {
         let step: Double = up > 0 ? 1 : up < 0 ? -1 : 0
         // Over a key on a dial too.
         let under = hit(v), dial = under?.node.type == "dial" ? under?.node : under?.dial?.node
+        // A list of lyrics takes the wheel unless a volume key or a dial is under the pointer; looked up only then.
+        let lyrics = under?.node.type == "volume" || dial != nil ? nil : lyricList(at: v)
         switch under?.node.type {
         case "volume":
             if step != 0 { host.setVolume(host.volume + step / 32) }
         case _ where dial != nil:
             if step != 0, let dial { change { [host] in host.turnDial(PlexampDial(dial.node), by: step, $0.machine, previews: false) } }
-        case _ where lyricList(at: v) != nil:
-            lyricList(at: v).map { browse($0, by: (event.hasPreciseScrollingDeltas ? event.scrollingDeltaY : event.scrollingDeltaY * 12) / shown.layout.scale) }
+        case _ where lyrics != nil:
+            if let lyrics { browse(lyrics, by: (event.hasPreciseScrollingDeltas ? event.scrollingDeltaY : event.scrollingDeltaY * 12) / shown.layout.scale) }
         default:
             let delta = (event.hasPreciseScrollingDeltas ? event.scrollingDeltaY : event.scrollingDeltaY * 12) / shown.layout.scale
             scroll(by: delta, at: v, pulls: event.hasPreciseScrollingDeltas,

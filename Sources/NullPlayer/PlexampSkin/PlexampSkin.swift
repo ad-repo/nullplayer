@@ -49,10 +49,11 @@ final class PlexampSkin {
     lazy var words = PlexampSkinWords(json: package.json)
     /// Whether any expression reads `self` (no corpus skin does), so a frame builds the record only then.
     lazy var readsSelf = mentions(#"\bself\b"#)
-    /// Whether it shows the lyrics or asks about them: for no other are they looked up.
-    lazy var readsLyrics = mentions(#"[lL]yrics|\{(line|next|prev)\b|\bline(p|Age)\b"#)
-    private func mentions(_ pattern: String) -> Bool {
-        let text = String(decoding: (try? JSONSerialization.data(withJSONObject: package.json)) ?? Data(), as: UTF8.self)
+    /// Whether it shows the lyrics or asks about them: for no other are they looked up. Its name and notes don't count.
+    lazy var readsLyrics = mentions(#"[lL]yrics|\{(line|next|prev)\b|\bline(p|Age)\b"#, skipping: ["name", "author", "description"])
+    private func mentions(_ pattern: String, skipping: Set<String> = []) -> Bool {
+        let json = package.json.filter { !skipping.contains($0.key) }
+        let text = String(decoding: (try? JSONSerialization.data(withJSONObject: json)) ?? Data(), as: UTF8.self)
         return text.range(of: pattern, options: .regularExpression) != nil
     }
     var name: String { package.name }

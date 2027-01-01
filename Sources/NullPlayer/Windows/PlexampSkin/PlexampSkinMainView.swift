@@ -534,11 +534,11 @@ final class PlexampSkinMainView: NSView {
 
     // MARK: - Hit testing
 
-    /// The topmost control, or node a drag takes hold of, under a view point: the last drawn wins, a child over its parent; in
-    /// the queue's column, or under the player once the page is scrolled into it, the queue's.
     /// The list of lyrics under a view point that the listener can scroll.
     func lyricList(at v: NSPoint) -> PlexampSceneNode? { hit(v, on: { $0.node.browsesLyrics })?.node }
 
+    /// The topmost control, or node a drag takes hold of, under a view point: the last drawn wins, a child over its parent; in
+    /// the queue's column, or under the player once the page is scrolled into it, the queue's.
     /// `isTarget`: what to look for in place of a control.
     func hit(_ v: NSPoint, on isTarget: ((PlexampSceneNode) -> Bool)? = nil) -> Hit? {
         guard let shown else { return nil }
