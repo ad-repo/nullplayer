@@ -47,6 +47,73 @@ final class WinampModernPhase10Tests: XCTestCase {
         XCTAssertEqual([soft.red, soft.green, soft.blue], [0, 3, 15])
     }
 
+    /// A positive amount takes a translucent pixel's channels above its alpha, which adds light. Winamp
+    /// 5.9.2 draws (200,120,40) at alpha 64 over black as (98,33,0) under this group, so no ceiling there.
+    func testPositiveAmountOvershootsATranslucentPixelAsWinampDoes() throws {
+        let group = WasabiGammaTransform(value: "4000,510,-4000", gray: nil, boost: nil)
+        let out = group.apply(red: 50, green: 30, blue: 10, alpha: 64)
+        XCTAssertEqual([out.red, out.green, out.blue], [98, 33, 0])
+
+        // The whole-image pass, which takes its own route for a group without a mode, and the
+        // pixel-by-pixel one a boost needs.
+        let pixels: [UInt8] = [50, 30, 10, 64, 0, 0, 0, 0, 200, 120, 40, 255]
+        XCTAssertEqual(try themedBytes(pixels, group), [98, 33, 0, 64, 0, 0, 0, 0, 255, 134, 0, 255])
+        let boosted = WasabiGammaTransform(value: "0,0,0", gray: nil, boost: "1")
+        XCTAssertEqual(try themedBytes(pixels, boosted), [56, 46, 36, 64, 0, 0, 0, 0, 227, 187, 147, 255])
+    }
+
+    private func themedBytes(_ rgba: [UInt8], _ group: WasabiGammaTransform) throws -> [UInt8] {
+        let provider = try XCTUnwrap(CGDataProvider(data: Data(rgba) as CFData))
+        let image = try XCTUnwrap(CGImage(
+            width: rgba.count / 4, height: 1, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: rgba.count,
+            space: try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB)),
+            bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
+            provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent))
+        let data = try XCTUnwrap(group.apply(to: image).dataProvider?.data) as Data
+        return Array(data.prefix(rgba.count))
+    }
+
+    /// Winamp draws a PNG's stored colours whatever its `gAMA` and `cHRM` chunks say. ImageIO reads each of
+    /// these, tagged gamma 0.40, as a space of its own, and a draw then shifts them: 200,120,40 to 195,109,25.
+    func testAPNGsColourTagIsIgnored() throws {
+        let tagged = [
+            "rgb": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAIAAAB7QOjdAAAABGdBTUEAAJxAIA3kywAAACBjSFJNAAB6JgAAgIQAAPoAAACA6AAAdTAAAOpgAAA6mAAAF3CculE8AAAAD0lEQVR4nGM4UaHBYPMfAAkmAqQcvaNQAAAAAElFTkSuQmCC",
+            "palette": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAMAAADD/I+4AAAABGdBTUEAAJxAIA3kywAAACBjSFJNAAB6JgAAgIQAAPoAAACA6AAAdTAAAOpgAAA6mAAAF3CculE8AAAABlBMVEXIeCgAPP+qCZ+7AAAAC0lEQVR4nGNgYAQAAAQAAr96P0oAAAAASUVORK5CYII=",
+            "gray": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAAAAADRSSBWAAAABGdBTUEAAJxAIA3kywAAACBjSFJNAAB6JgAAgIQAAPoAAACA6AAAdTAAAOpgAAA6mAAAF3CculE8AAAAC0lEQVR4nGPQOAEAARsA8aIJ/wAAAAAASUVORK5CYII=",
+        ]
+        let stored: [String: [UInt8]] = ["rgb": [200, 120, 40, 255, 0, 60, 255, 255],
+                                         "palette": [200, 120, 40, 255, 0, 60, 255, 255],
+                                         "gray": [40, 40, 40, 255, 200, 200, 200, 255]]
+        for (kind, base64) in tagged {
+            let image = try XCTUnwrap(WasabiResourceCache.decodedImage(from: try XCTUnwrap(Data(base64Encoded: base64))))
+            let context = try XCTUnwrap(CGContext(
+                data: nil, width: 2, height: 1, bitsPerComponent: 8, bytesPerRow: 8,
+                space: try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB)),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            context.draw(image, in: CGRect(x: 0, y: 0, width: 2, height: 1))
+            let bytes = try XCTUnwrap(context.data).bindMemory(to: UInt8.self, capacity: 8)
+            XCTAssertEqual(Array(UnsafeBufferPointer(start: bytes, count: 8)), stored[kind], kind)
+        }
+    }
+
+    /// The probe says why the list bitmap did not answer, each reason in its own words.
+    func testPaletteReportTellsWhyTheListBitmapDidNotAnswer() throws {
+        func line(_ resources: String) throws -> String {
+            let loaded = try WinampModernSkinLoader().load(from: try makeArchive(xml: """
+            <WasabiXML><elements>\(resources)</elements>
+            <container id="Main"><layout id="normal" w="16" h="16"/></container></WasabiXML>
+            """))
+            defer { loaded.teardown() }
+            let renderer = try WasabiSceneRenderer(loadedSkin: loaded, host: RenderHost())
+            defer { renderer.teardown() }
+            return try XCTUnwrap(renderer.paletteResolutionReport().first { $0.contains("studio.list.background:") })
+        }
+        XCTAssertTrue(try line("").hasSuffix("undeclared"))
+        XCTAssertTrue(try line(#"<bitmap id="studio.list.background" file="missing.png"/>"#).contains("no readable image"))
+        XCTAssertTrue(try line(#"<bitmap id="studio.list.background" file="clear.png"/>"#).contains("transparent first pixel"))
+        XCTAssertTrue(try line(#"<bitmap id="studio.list.background" file="sheet.png"/>"#).contains("first pixel -> rgb("))
+    }
+
     /// The `<color>` path obeys `boost` too, and it is the one that decides whether a skin's
     /// sub-windows are readable. This is Anaheim's `studio-colors.xml` in miniature: every colour is
     /// declared `value="0,0,0"` and gets all of its contrast from its `boost="1"` groups, so without the
@@ -431,7 +498,8 @@ final class WinampModernPhase10Tests: XCTestCase {
         addTeardownBlock { try? FileManager.default.removeItem(at: directory) }
         let url = directory.appendingPathComponent("Synthetic.wal")
         let archive = try Archive(url: url, accessMode: .create)
-        for (path, payload) in [("skin.xml", Data(xml.utf8)), ("sheet.png", try makeBandedPNG())] {
+        for (path, payload) in [("skin.xml", Data(xml.utf8)), ("sheet.png", try makeBandedPNG()),
+                                ("clear.png", try makeClearPNG())] {
             try archive.addEntry(with: path, type: .file, uncompressedSize: Int64(payload.count),
                                  compressionMethod: .none) { position, size in
                 let start = Int(position)
@@ -440,6 +508,15 @@ final class WinampModernPhase10Tests: XCTestCase {
             }
         }
         return url
+    }
+
+    /// One fully transparent pixel.
+    private func makeClearPNG() throws -> Data {
+        let context = try XCTUnwrap(CGContext(data: nil, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                                              space: CGColorSpaceCreateDeviceRGB(),
+                                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        let image = try XCTUnwrap(context.makeImage())
+        return try XCTUnwrap(NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]))
     }
 
     /// 16×16, four solid four-row bands top-to-bottom: red, green, blue, white.

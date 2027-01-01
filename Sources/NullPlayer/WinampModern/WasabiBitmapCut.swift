@@ -1,6 +1,5 @@
 import CoreGraphics
 import Foundation
-import ImageIO
 
 /// A `<bitmap>`'s sprite cut — its `x`/`y`/`w`/`h` applied to the decoded file — and the pixel
 /// questions asked of one. The renderer draws the cut; the initializer measures a frame's strips
@@ -12,8 +11,7 @@ extension WasabiResourceCache {
                          zeroIsWhole: Bool = false) -> CGImage? {
         guard definition.kind == "bitmap", let path = definition.logicalFile,
               let data = try? vfs.data(at: path, location: definition.source),
-              let source = CGImageSourceCreateWithData(data as CFData, nil),
-              let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return nil }
+              let image = decodedImage(from: data) else { return nil }
         return cut(image, attributes: definition.attributes, zeroIsWhole: zeroIsWhole)
     }
 

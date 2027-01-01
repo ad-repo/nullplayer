@@ -399,8 +399,8 @@ what it measures. `forcefixed="1"` still gives every glyph the same advance (the
 names a previously declared `<bitmap>`, MMD3 names a path inside the archive
 (`file="player/tickerfont2.png"`). The loader resolves the path form into `logicalFile` and simply
 registers without one when that fails, so the identifier form still resolves through the registry;
-`WasabiResourceCache.fontSheet(for:)` tries both, in that order, and applies the font's own
-`gammagroup`.
+`WasabiResourceCache.fontSheet(for:)` tries both, in that order. Only the named `<bitmap>`'s own
+`gammagroup` tints the font; one on the `<bitmapfont>` does nothing (`colour.md`).
 
 > **Gotcha:** a font with no sheet draws *nothing at all* and records no diagnostic, so the failure
 > looks like "this skin has no text" rather than a missing resource. Supporting only the identifier

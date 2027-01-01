@@ -3,7 +3,6 @@ import AppKit
 import CoreGraphics
 import CoreText
 import Foundation
-import ImageIO
 
 struct WasabiBitmap {
     let image: CGImage
@@ -77,78 +76,6 @@ struct WasabiBitmap {
         guard alpha > 0 else { return (0, 0, 0, 0) }
         let restore: (UInt8) -> UInt8 = { UInt8(min(255, Int($0) * 255 / Int(alpha))) }
         return (restore(red), restore(green), restore(blue), alpha)
-    }
-}
-
-/// A colour-theme adjustment: one `<gammagroup value="r,g,b" gray="…" boost="…">`.
-///
-/// This is Winamp's own integer arithmetic, measured on Winamp 5.9.2 for Windows with a probe skin. It
-/// runs on the **stored** sRGB bytes, never in linear light, in this order:
-///
-/// 1. `gray="1"` replaces every channel with the brightest of the three, `gray="2"` with their mean.
-/// 2. `boost` non-zero halves the pixel into the upper half, `v / 2 + 127` (`+ 128` for a `<color>`).
-///    That is how a skin recolours a black template: Anaheim Player 01's themed bitmaps are pure black
-///    with only an alpha mask, and every `<color>` it declares is `0,0,0`. It applies with an amount of
-///    0 too, so `value="0,0,0" boost="1"` is **not** a no-op.
-/// 3. Each channel is scaled by `(4096 + amount) / 4096`, rounded down, and clamped.
-///
-/// `boost="2"` measured the same as `boost="1"`. See `reference/rendering/colour.md`.
-struct WasabiGammaTransform: Equatable {
-    enum Gray { case none, brightest, mean }
-
-    /// Per-channel amounts as the XML writes them, −4096…4096. 0 leaves a channel alone.
-    var red: Int
-    var green: Int
-    var blue: Int
-    let gray: Gray
-    let boosts: Bool
-
-    static let identity = WasabiGammaTransform(value: "0,0,0", gray: nil, boost: nil)
-    var isIdentity: Bool { red == 0 && green == 0 && blue == 0 && gray == .none && !boosts }
-
-    /// Build from the raw XML attributes of one `<gammagroup>`. `gray` and `boost` are modes, not flags.
-    init(value: String, gray: String?, boost: String?) {
-        func number(_ text: some StringProtocol) -> Int {
-            Int(max(-65536, min(65536, Double(text.trimmingCharacters(in: .whitespaces)) ?? 0)))
-        }
-        let amounts = value.split(separator: ",").map { number($0) } + [0, 0, 0]
-        red = amounts[0]
-        green = amounts[1]
-        blue = amounts[2]
-        switch number(gray ?? "0") {
-        case 0: self.gray = .none
-        case 2: self.gray = .mean
-        default: self.gray = .brightest
-        }
-        boosts = number(boost ?? "0") != 0
-    }
-
-    /// One `<color>`, 0…255 per channel.
-    func apply(red: Int, green: Int, blue: Int) -> (red: Int, green: Int, blue: Int) {
-        apply(red: red, green: green, blue: blue, lift: 128)
-    }
-
-    /// One bitmap pixel, its channels premultiplied by `alpha`. The lift shrinks with the alpha, so a
-    /// soft edge keeps its shape; alpha itself is never changed.
-    func apply(red: Int, green: Int, blue: Int, alpha: Int) -> (red: Int, green: Int, blue: Int) {
-        apply(red: red, green: green, blue: blue, lift: 127 * alpha / 255)
-    }
-
-    private func apply(red r: Int, green g: Int, blue b: Int, lift: Int) -> (red: Int, green: Int, blue: Int) {
-        func scaled(_ channel: Int, _ amount: Int) -> Int {
-            let value = boosts ? channel / 2 + lift : channel
-            return max(0, min(255, (value * (4096 + amount)) >> 12))
-        }
-        switch gray {
-        case .none:
-            return (scaled(r, red), scaled(g, green), scaled(b, blue))
-        case .brightest:
-            let level = max(r, g, b)
-            return (scaled(level, red), scaled(level, green), scaled(level, blue))
-        case .mean:
-            let level = (r + g + b) / 3
-            return (scaled(level, red), scaled(level, green), scaled(level, blue))
-        }
     }
 }
 
@@ -387,13 +314,14 @@ final class WasabiResourceCache {
     /// The pixels a cache entry holds for `definition`, and the one place a bitmap's theming is decided.
     /// A file is cut to its rect and themed by its gammagroup here. A `$solid` is generated in its
     /// resolved colour, and that colour is *already* themed: `resolvedColor` applies the same
-    /// gammagroup, so the solid path does not run `themed` and tints nothing twice. Nil when neither applies.
+    /// gammagroup, so the solid path applies no transform and tints nothing twice. Nil when neither applies.
     private func decodedImage(identifier: String, definition: WalResourceDefinition,
                               zeroIsWhole: Bool) -> CGImage? {
         if let cropped = Self.cutImage(of: definition, in: loadedSkin.vfs, zeroIsWhole: zeroIsWhole) {
             let declaredGroup = definition.attributes["gammagroup"]
-            return themed(cropped, transform: themes.transform(
-                group: WasabiSkinQuirks.gammaGroup(declared: declaredGroup) ?? declaredGroup))
+            let transform = themes.transform(
+                group: WasabiSkinQuirks.gammaGroup(declared: declaredGroup) ?? declaredGroup)
+            return transform?.apply(to: cropped) ?? cropped
         }
         guard Self.isSolid(definition) else { return nil }
         let color = WasabiSceneRenderer.resolvedColor(identifier, resources: loadedSkin.runtime.resources,
@@ -443,8 +371,7 @@ final class WasabiResourceCache {
         let key = "path:" + path.lowercased()
         if let hit = cachedBitmap(key) { return hit }
         guard let data = try? loadedSkin.vfs.data(at: path, location: location),
-              let source = CGImageSourceCreateWithData(data as CFData, nil),
-              let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return nil }
+              let image = Self.decodedImage(from: data) else { return nil }
         let cost = image.width * image.height * 4
         let bitmap = WasabiBitmap(image: image, width: image.width, height: image.height, cost: cost)
         bitmaps[key] = CachedBitmap(bitmap: bitmap, access: accessCounter)
@@ -576,8 +503,7 @@ final class WasabiResourceCache {
         let definition = loadedSkin.runtime.resources.resolvedDefinition(identifier: region.mapID)
         let path = (definition?.kind == "bitmap" ? definition?.logicalFile : nil) ?? region.mapPath
         guard let path, let data = try? loadedSkin.vfs.data(at: path),
-              let source = CGImageSourceCreateWithData(data as CFData, nil),
-              let full = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return nil }
+              let full = Self.decodedImage(from: data) else { return nil }
         guard let definition, definition.kind == "bitmap", definition.logicalFile == path else { return full }
         let x = max(0, Int(Double(definition.attributes["x"] ?? "0") ?? 0))
         let y = max(0, Int(Double(definition.attributes["y"] ?? "0") ?? 0))
@@ -598,8 +524,6 @@ final class WasabiResourceCache {
     ///
     /// A `gammagroup` on the `<bitmapfont>` itself does nothing, in either form: Winamp 5.9.2 draws
     /// MMD3's tickers in the sheet's own white. Only a declared `<bitmap>`'s own group tints a font.
-    ///
-    /// The sheet is cached under its own key so it cannot collide with a `<bitmap>` of the same name.
     func fontSheet(for definition: WalResourceDefinition) -> WasabiBitmap? {
         guard !isTornDown else { return nil }
         // A **declared** `<bitmap>` only: an implicit one is the same whole file the path names.
@@ -608,18 +532,7 @@ final class WasabiResourceCache {
            let declared = bitmap(identifier: file) {
             return declared
         }
-        guard let path = definition.logicalFile else { return nil }
-        let key = "bitmapfont:" + path.lowercased()
-        if let hit = cachedBitmap(key) { return hit }
-        guard let data = try? loadedSkin.vfs.data(at: path, location: definition.source),
-              let source = CGImageSourceCreateWithData(data as CFData, nil),
-              let decoded = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return nil }
-        let cost = decoded.width * decoded.height * 4
-        let sheet = WasabiBitmap(image: decoded, width: decoded.width, height: decoded.height, cost: cost)
-        bitmaps[key] = CachedBitmap(bitmap: sheet, access: accessCounter)
-        currentCost += cost
-        evictIfNeeded(protecting: key)
-        return sheet
+        return definition.logicalFile.flatMap { bitmap(atLogicalPath: $0, location: definition.source) }
     }
 
     /// A font for a text object, or `nil` when nothing usable could be produced. See
@@ -660,31 +573,6 @@ final class WasabiResourceCache {
     func invalidateTheme() {
         bitmaps.removeAll()
         currentCost = 0
-    }
-
-    private func themed(_ image: CGImage, transform: WasabiGammaTransform?) -> CGImage {
-        guard let transform, !transform.isIdentity else { return image }
-        // In the image's own colour space, so the bytes the theme reads are the bytes the file stores.
-        let stored = image.colorSpace.flatMap { $0.model == .indexed ? $0.baseColorSpace : $0 }
-        let space = stored.flatMap { $0.model == .rgb && $0.supportsOutput ? $0 : nil }
-            ?? CGColorSpace(name: CGColorSpace.sRGB)
-        let width = image.width, height = image.height
-        guard let space,
-              let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
-                                      bytesPerRow: width * 4, space: space,
-                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
-              let data = context.data else { return image }
-        context.setBlendMode(.copy)
-        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
-        let pixels = data.bindMemory(to: UInt8.self, capacity: width * height * 4)
-        for offset in stride(from: 0, to: width * height * 4, by: 4) where pixels[offset + 3] > 0 {
-            let out = transform.apply(red: Int(pixels[offset]), green: Int(pixels[offset + 1]),
-                                      blue: Int(pixels[offset + 2]), alpha: Int(pixels[offset + 3]))
-            pixels[offset] = UInt8(out.red)
-            pixels[offset + 1] = UInt8(out.green)
-            pixels[offset + 2] = UInt8(out.blue)
-        }
-        return context.makeImage() ?? image
     }
 
     private func evictIfNeeded(protecting protectedKey: String) {

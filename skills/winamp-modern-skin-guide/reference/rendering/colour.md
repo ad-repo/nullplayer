@@ -242,8 +242,17 @@ resources opt into with `gammagroup="…"`. The rules:
      −4096…4096; 0 leaves a channel alone.
 
   A bitmap's channels are premultiplied when this runs, and the lift is `127 × alpha / 255`, so a
-  soft edge takes its share of it. Alpha never changes. Worked example: Minima's black display panel
-  under `-4096,-3470,-1600` with a boost is `(0,19,77)`, which is what its own screenshot shows.
+  soft edge takes its share of it. Alpha never changes. The ceiling is 255 and **not** the alpha, so a
+  positive amount makes a soft edge brighter than its alpha and it adds light: under `4000,510,-4000`
+  Winamp draws `(200,120,40)` at alpha 64 over black as `(98,33,0)`. Over the whole alpha ramp a
+  ceiling of 255 fits the capture to within 2, one at the alpha is out by up to 88. Worked example:
+  Minima's black display panel under `-4096,-3470,-1600` with a boost is `(0,19,77)`, which is what its
+  own screenshot and Winamp 5.9.2 show.
+- **A PNG's colour tag is ignored.** Winamp draws the stored colours whatever the `gAMA`, `cHRM` or `iCCP`
+  chunk says; ImageIO turns the chunk into a colour space and every draw shifts the picture.
+  `WasabiResourceCache.decodedImage(from:)` gives each file the space an untagged one gets, so decode a
+  skin image through it. Minima's sheets are tagged gamma 0.40: its light blue body came out lilac, and
+  its navy panel `(29,4,64)` even with the sums above right (2026-12-31, #1409).
 - `boost="2"` (MMD3, Itemskin) is drawn as `boost="1"`.
 - **A `gammagroup` on a `<bitmapfont>` does nothing**, whether its `file=` is a path or a `<bitmap>` id
   (probe skin, same day; MMD3's tickers and window titles are the sheet's own white). A font is tinted

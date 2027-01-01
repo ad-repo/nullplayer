@@ -94,9 +94,27 @@ struct WasabiPalette: Equatable {
         treeText: listTextFallback,
         treeSelection: selectionBackgroundFallback)
 
-    /// The `<bitmap>` a skin without a `wasabi.list.background` colour names its list plate with. Winamp
-    /// 5.9.2 fills the list with its first pixel; MMD3 and the ZDL skins declare nothing else.
-    static let listBackgroundBitmapIdentifier = "studio.list.background"
+    /// One step of a role's chain: what to ask the skin for. A plain string is a colour id.
+    enum Link: Equatable, ExpressibleByStringLiteral {
+        case color(String)
+        /// The first pixel of a `<bitmap>`, which is how Winamp 5.9.2 reads a list tile.
+        case firstPixel(String)
+
+        init(stringLiteral identifier: String) { self = .color(identifier) }
+
+        var identifier: String {
+            switch self {
+            case .color(let identifier), .firstPixel(let identifier): return identifier
+            }
+        }
+    }
+
+    /// The links that name the list plate itself. The bitmap is for a skin without the colour; MMD3 and
+    /// the ZDL skins declare nothing else.
+    private static let ownListPlate: [Link] = ["wasabi.list.background", .firstPixel("studio.list.background")]
+    /// Other widgets' colours, standing in for a plate the skin never named. See `listPlate`.
+    private static let borrowedListPlate: [Link] = ["wasabi.edit.background", "studio.list.column.background",
+                                                    "common.labelwnd.background"]
 
     /// The roles, and the skin colour ids each one tries in order.
     ///
@@ -107,7 +125,7 @@ struct WasabiPalette: Equatable {
         case listText, currentText, selectionText, selectionBackground, contentBackground
         case editBackground, treeText, treeSelection
 
-        var identifiers: [String] {
+        var links: [Link] {
             switch self {
             case .listText: return ["studio.list.text", "wasabi.list.text", "pledit.text"]
             case .currentText: return ["wasabi.list.text.current", "pledit.text.current"]
@@ -125,11 +143,7 @@ struct WasabiPalette: Equatable {
             // improves except MoonLight, which goes 4.27:1 → 3.11:1 onto the near-white list
             // background its author declared. B48's legibility guard cannot reach any of this:
             // `legibleRowColor` deliberately leaves *unselected* rows alone.
-            case .contentBackground: return ["wasabi.list.background",
-                                             WasabiPalette.listBackgroundBitmapIdentifier,
-                                             "wasabi.edit.background",
-                                             "studio.list.column.background",
-                                             "common.labelwnd.background"]
+            case .contentBackground: return WasabiPalette.ownListPlate + WasabiPalette.borrowedListPlate
             case .editBackground: return ["wasabi.edit.background", "studio.list.column.background",
                                           "common.labelwnd.background"]
             case .treeText: return ["studio.tree.text"]
@@ -206,6 +220,7 @@ struct WasabiPalette: Equatable {
     ///
     /// `resolve` is the renderer's own colour resolver (resource lookup + gamma), passed in rather
     /// than duplicated, so a palette colour and a skin-drawn colour of the same id are identical.
+    /// `firstPixel` answers the links that name a bitmap.
     /// `overrides` are the user's own colours for this skin **and this colour theme** (B146). One
     /// wins before the role's id chain is walked at all, so everything downstream — the derived
     /// roles, `WinampModernSurfaceStyle`'s chrome blends, the report — follows from it unchanged.
@@ -215,18 +230,25 @@ struct WasabiPalette: Equatable {
     /// derived, exactly as overriding it in the skin's own XML would. A user who wants them apart
     /// overrides them too, and the panel lists all eight.
     static func make(overrides: [Role: NSColor] = [:],
+                     firstPixel: (String) -> NSColor? = { _ in nil },
                      resolve: (String) -> NSColor?) -> WasabiPalette {
+        func answer(_ link: Link) -> NSColor? {
+            switch link {
+            case .color(let identifier): return resolve(identifier)
+            case .firstPixel(let identifier): return firstPixel(identifier)
+            }
+        }
         func first(_ role: Role, default fallbackColor: NSColor) -> NSColor {
             if let override = overrides[role] { return override }
-            for identifier in role.identifiers {
-                if let color = resolve(identifier) { return color }
+            for link in role.links {
+                if let color = answer(link) { return color }
             }
             return fallbackColor
         }
         let listText = first(.listText, default: listTextFallback)
         let selectionBackground = first(.selectionBackground, default: selectionBackgroundFallback)
         let contentBackground = overrides[.contentBackground]
-            ?? listPlate(for: listText, resolve: resolve)
+            ?? listPlate(for: listText, answer: answer)
         return WasabiPalette(
             listText: listText,
             currentText: first(.currentText, default: listText),
@@ -273,10 +295,9 @@ struct WasabiPalette: Equatable {
     /// black list text and a black column colour and nothing else, so its five unselected rows drew
     /// black on black (B443); an answer the text is under `invisibleContrast` from is replaced by
     /// white, while Moonkore's and Apill's deliberate blue plates (poor, but legible) stand.
-    private static func listPlate(for listText: NSColor, resolve: (String) -> NSColor?) -> NSColor {
-        let links = Role.contentBackground.identifiers
-        if let declared = links.prefix(2).lazy.compactMap(resolve).first { return declared }
-        let borrowed = links.dropFirst(2).compactMap(resolve)
+    private static func listPlate(for listText: NSColor, answer: (Link) -> NSColor?) -> NSColor {
+        if let declared = ownListPlate.compactMap(answer).first { return declared }
+        let borrowed = borrowedListPlate.compactMap(answer)
         let readable = { (plate: NSColor) in
             WinampModernSurfaceStyle.contrastRatio(plate, listText) >= WinampModernSurfaceStyle.minimumContrast
         }

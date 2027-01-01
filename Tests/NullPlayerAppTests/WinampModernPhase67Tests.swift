@@ -165,12 +165,12 @@ final class WinampModernPhase67Tests: XCTestCase {
     /// resolver walks rather than a second copy that can drift from them.
     func testEveryRoleDeclaresANonEmptyChain() {
         for role in WasabiPalette.Role.allCases {
-            XCTAssertFalse(role.identifiers.isEmpty, "\(role.rawValue) has no identifiers")
+            XCTAssertFalse(role.links.isEmpty, "\(role.rawValue) has no links")
         }
         // B113: the list background outranks the edit-field background, which is a different
         // surface — eleven corpus skins declare both and mean them differently.
-        XCTAssertEqual(WasabiPalette.Role.contentBackground.identifiers,
-                       ["wasabi.list.background", "studio.list.background", "wasabi.edit.background",
+        XCTAssertEqual(WasabiPalette.Role.contentBackground.links,
+                       ["wasabi.list.background", .firstPixel("studio.list.background"), "wasabi.edit.background",
                         "studio.list.column.background", "common.labelwnd.background"])
     }
 

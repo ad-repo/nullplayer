@@ -58,7 +58,7 @@
 - **Winamp Modern skins show their own colours.** Colour themes are worked out as Winamp does it: MMD3's display is bright orange, where
   it was a dark mustard, and Winamp Modern Holiday 2005 and Quinto Black CT have their own greens, reds and yellows. Other skins
   can look different once you pick another of their colour themes. The playlist of MMD3 and the ZDL skins has the skin's own background
-  too, where MMD3's was black (#1409).
+  too, where MMD3's was black. Minima is light blue with a navy display, where it was lilac and black (#1409).
 - **Winamp Modern:** the song title is centred in its display, where it sat 5 px too far right (#1349).
 - **AIMP skins:** windows open and size as they should:
   - iTunes10 and 35 other skins open with room for about ten tracks. They opened too short to show one (#1377).

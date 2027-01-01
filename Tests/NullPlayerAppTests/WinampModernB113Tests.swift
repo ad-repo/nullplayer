@@ -72,9 +72,9 @@ final class WinampModernB113Tests: XCTestCase {
 
     /// The chain itself, so the `RENDER_PALETTE` probe and the resolver keep reporting one order.
     func testTheContentChainLeadsWithTheListBackground() {
-        XCTAssertEqual(WasabiPalette.Role.contentBackground.identifiers.first,
+        XCTAssertEqual(WasabiPalette.Role.contentBackground.links.first,
                        "wasabi.list.background")
-        XCTAssertEqual(WasabiPalette.Role.editBackground.identifiers.first,
+        XCTAssertEqual(WasabiPalette.Role.editBackground.links.first,
                        "wasabi.edit.background")
     }
 

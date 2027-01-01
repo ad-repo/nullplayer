@@ -49,35 +49,20 @@ extension WasabiSceneRenderer {
         // theme switch, so switching re-reads that theme's own overrides with no extra plumbing.
         let overrides = WinampModernSkinState.paletteOverrides(theme: themes.activeTheme,
                                                                in: loadedSkin.configuration)
-        let palette = WasabiPalette.make(overrides: overrides) { [weak self] identifier in
-            self?.paletteColor(identifier)
-        }
+        let palette = WasabiPalette.make(overrides: overrides, firstPixel: firstPixel(ofBitmap:),
+                                         resolve: declaredSkinColor)
         paletteCache = palette
         return palette
     }
 
-    /// What one link of a palette chain answers: a declared colour, or for Winamp's list tile its first pixel.
-    private func paletteColor(_ identifier: String) -> NSColor? {
-        identifier == WasabiPalette.listBackgroundBitmapIdentifier
-            ? firstPixel(ofBitmap: identifier) : declaredSkinColor(identifier)
-    }
-
     /// The top-left pixel of a skin bitmap in the active theme, or nil when there is none to see.
+    /// A translucent one answers as it looks over black; what Winamp makes of one is not measured.
     private func firstPixel(ofBitmap identifier: String) -> NSColor? {
         guard let bitmap = resources.bitmap(identifier: identifier),
-              let corner = bitmap.image.cropping(to: CGRect(x: 0, y: 0, width: 1, height: 1)) else { return nil }
-        // Its stored bytes, like a `<color>`'s: a colour-managed read would shift them.
-        let space = corner.colorSpace.flatMap { $0.model == .rgb && $0.supportsOutput ? $0 : nil }
-            ?? CGColorSpaceCreateDeviceRGB()
-        var pixel = [UInt8](repeating: 0, count: 4)
-        let drawn = pixel.withUnsafeMutableBytes { bytes -> Bool in
-            guard let context = CGContext(data: bytes.baseAddress, width: 1, height: 1, bitsPerComponent: 8,
-                                          bytesPerRow: 4, space: space,
-                                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
-            context.draw(corner, in: CGRect(x: 0, y: 0, width: 1, height: 1))
-            return true
-        }
-        guard drawn, pixel[3] > 0 else { return nil }
+              let corner = bitmap.image.cropping(to: CGRect(x: 0, y: 0, width: 1, height: 1)),
+              let context = corner.storedBytesContext(), let data = context.data else { return nil }
+        let pixel = data.bindMemory(to: UInt8.self, capacity: 4)
+        guard pixel[3] > 0 else { return nil }
         return NSColor(red: CGFloat(pixel[0]) / 255, green: CGFloat(pixel[1]) / 255,
                        blue: CGFloat(pixel[2]) / 255, alpha: 1)
     }
@@ -122,28 +107,45 @@ extension WasabiSceneRenderer {
             }
             lines.append("PALETTE \(role.rawValue) = \(Self.describe(resolved)) "
                          + "(fallback: \(role.fallbackDescription))")
-            for identifier in role.identifiers {
-                lines.append("PALETTE   \(identifier): \(describeLink(identifier))")
+            for link in role.links {
+                lines.append("PALETTE   \(link.identifier): \(describe(link))")
             }
         }
         // Not roles: the pair `unfocused()` swaps in while the window is not key (#603).
         for identifier in [WasabiPalette.inactiveSelectionTextIdentifier,
                            WasabiPalette.inactiveSelectionBackgroundIdentifier] {
-            lines.append("PALETTE unfocused \(identifier): \(describeLink(identifier))")
+            lines.append("PALETTE unfocused \(identifier): \(describe(.color(identifier)))")
         }
         return lines
     }
 
-    /// Why one identifier in a role's chain answered, or did not.
-    private func describeLink(_ identifier: String) -> String {
-        if identifier == WasabiPalette.listBackgroundBitmapIdentifier {
-            return paletteColor(identifier).map { "first pixel -> \(Self.describe($0))" } ?? "no bitmap"
+    /// Why one link in a role's chain answered, or did not.
+    private func describe(_ link: WasabiPalette.Link) -> String {
+        switch link {
+        case .color(let identifier): return describeColor(identifier)
+        case .firstPixel(let identifier): return describeFirstPixel(identifier)
         }
+    }
+
+    private func describeFirstPixel(_ identifier: String) -> String {
+        guard let definition = loadedSkin.runtime.resources.resolvedDefinition(identifier: identifier) else {
+            return "undeclared"
+        }
+        let origin = Self.origin(of: definition)
+        guard resources.bitmap(identifier: identifier) != nil else { return "\(origin) — no readable image, skipped" }
+        guard let color = firstPixel(ofBitmap: identifier) else { return "\(origin) — transparent first pixel, skipped" }
+        return "\(origin) first pixel -> \(Self.describe(color))"
+    }
+
+    private static func origin(of definition: WalResourceDefinition) -> String {
+        "kind=\(definition.kind)" + (definition.attributes["file"].map { " file=\($0)" } ?? "")
+    }
+
+    private func describeColor(_ identifier: String) -> String {
         guard let definition = loadedSkin.runtime.resources.resolvedColorDefinition(identifier: identifier) else {
             return "undeclared"
         }
-        let origin = "kind=\(definition.kind)"
-            + (definition.attributes["file"].map { " file=\($0)" } ?? "")
+        let origin = Self.origin(of: definition)
         guard let declared = Self.declaredColor(of: definition) else {
             // A bitmap that is a real image file carries no colour, so the chain skips it.
             return "\(origin) — no declared colour, skipped"
