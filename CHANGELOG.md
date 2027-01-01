@@ -67,7 +67,10 @@
   second at a time, as the skin was taken to be standing still. Other skins with a blocky or slow display run smoothly too. A skin's scope
   now follows the music, where it stood still between ten updates a second (#1386).
 - **The queue sits where Plexamp puts it.** With **Side by side** on, it stays beside the player in a tall window too where there is room, and is
-  as wide as the skin asks. Amp Hero, TT Yellow and others keep it below, as they do in Plexamp.
+  as wide as the skin asks. Amp Hero, TT Yellow and others keep it below, as they do in Plexamp. Beside the player it now scrolls in every skin; in 19, such as
+  Canon, Flow and Vinyl, it stood still. The skin's backdrop is the whole window's, so Apollonian's rings and Indra's pattern are in its middle, with no seam at the queue (#1436).
+- **Plexamp skins drawn as a device fit the window.** GBA SP, Nintendo DS, Silverline and Wheel were a little too big, and GBA SP was cut off at the foot. Marble keeps its
+  marbled cover when you resize the window (#1436).
 - **Plexamp skins are laid out more like Plexamp.** Captions no longer drift apart line by line, a skin's own margins count under the
   window's buttons, and a skin with a close key of its own no longer gets a second one. Crossbar's FLAC badge is back beside its caption.
   Shuffle and repeat are in line with the other keys in twenty-two skins, Kaleido, Tracer and Vinyl among them, where they hung over the edge, and have

@@ -91,7 +91,15 @@ demos carry none.
   are missing from our copies, and were from the oracle's too, so its captures of them are as empty. The log lists them
   (`PlexampSkin: '…' has problems:`); the skin is worn without them.
 - **A scrolling box its parents don't grow** (Lava's and Liquid's `flex: 1` box in a box without one) still
-  shows its rows: Plexamp runs the list to the column's foot, inside its padding, where Yoga alone lays it out empty.
+  shows its rows: Plexamp runs the list to the column's foot, inside its padding, where Yoga alone lays it out empty. One as tall as
+  its rows (no `flex`: Canon, Flow, Vinyl, 19 in all) ends there too, or it has nothing to scroll (`testEverySkinsColumnScrolls`).
+- **Beside its queue the player's backdrop is the window's** (`PlexampScene.takeBackdrop`): its root's ground and each layer that covers it are
+  laid out for the whole window, once, and drawn in their turn among the player's nodes, so a layer after the controls (Phosphor's scanlines)
+  lies over them and under the queue's rows. Their `as` is published where they are drawn. Not with `queueBackdrop: own`.
+- **`scale.fit` fits under the title band**, and `"safe": true` isn't one of its values (`both`, `top`, `bottom`) and pads nothing: GBA SP writes
+  both, and is centred in the whole window.
+- **`persist` on a `feedback`** (Marble, Dusk, Washi, Phonautograph, Etch A Sketch; no document says it) keeps its last frame, stretched,
+  through a resize. One that crosses into the other layout (500 points, or landscape) starts afresh: its node is another.
 - **`bleed`** (`PlexampRenderer.growing`): marked on the root it is the root's own fill alone, so Bleeding Edge, which marks
   nothing else, shows its dark tint in the gap. 21 skins mark none (Flow, Vinyl, Lava) and have their first covering layers grown;
   until 2026-12-30 they showed black. `testAPulledSkinLeavesNoBlackBar` pulls the corpus.
