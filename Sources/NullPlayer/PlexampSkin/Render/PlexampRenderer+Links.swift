@@ -17,8 +17,7 @@ extension PlexampRenderer {
         let layout = n.textLayout
         return textRuns(n, layout, frame: n.frame).flatMap { run in
             layout.lines.enumerated().flatMap { number, line -> [(link: Int, rect: CGRect)] in
-                let start = layout.start(of: line, number: number, in: run.rect, align: run.align), range = CTLineGetStringRange(line)
-                let shown = range.location..<(range.location + range.length)
+                let start = layout.start(of: line, number: number, in: run.rect, align: run.align), shown = PlexampTextLayout.words(of: line)
                 return n.links.enumerated().compactMap { i, link in
                     let part = link.range.clamped(to: shown)
                     guard !part.isEmpty else { return nil }

@@ -73,7 +73,8 @@ final class PlexampSkinMainView: NSView {
         /// The control the press is on, for the frame to draw pressed; nil while a row is swiped or held.
         var pressedNode: PlexampSceneNode? {
             switch self {
-            case .key(let h), .scrollBar(let h, _), .seek(let h), .volume(let h), .knob(let h, _, _), .dial(let h, _, _): return h.node
+            case .key(let h): return h.node.isControl ? h.node : nil
+            case .scrollBar(let h, _), .seek(let h), .volume(let h), .knob(let h, _, _), .dial(let h, _, _): return h.node
             case .drag(let d): return d.hit.node
             case .idle, .swipe, .hold, .browse, .shape: return nil
             }
@@ -375,6 +376,19 @@ final class PlexampSkinMainView: NSView {
             }
         }
         return frame
+    }
+
+    /// The queue's row under a view point where no control is: any row of a list laid out as a column is swiped or moved
+    /// (skins.md § *A play queue*).
+    func queueRow(at v: NSPoint) -> Hit? {
+        var rows: Set<ObjectIdentifier> = []
+        for scene in [shown?.below, shown?.scene].compactMap({ $0 }) {
+            scene.visit { n in
+                guard n.type == "repeat", (n.node.style["flexDirection"] as? String ?? "column") == "column" else { return }
+                for row in n.children where row.queueIndex != nil && row.node.style["position"] as? String != "absolute" { rows.insert(ObjectIdentifier(row)) }
+            }
+        }
+        return rows.isEmpty ? nil : hit(v, on: { rows.contains(ObjectIdentifier($0)) })
     }
 
     /// Where the pointer went down, and when (`holdToMove` after it).

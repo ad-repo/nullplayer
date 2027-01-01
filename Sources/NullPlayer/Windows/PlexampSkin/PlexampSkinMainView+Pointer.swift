@@ -19,7 +19,7 @@ extension PlexampSkinMainView {
             perform(.close)
             return
         }
-        guard !shapeGrabs(event), let h = hit(viewPoint(event)) else {
+        guard !shapeGrabs(event), let h = hit(viewPoint(event)) ?? queueRow(at: viewPoint(event)) else {
             pressShape(event)
             return
         }

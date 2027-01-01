@@ -24,6 +24,8 @@
   into and back out of, with a key or Escape. Shelves of covers slide under the wheel, a trackpad or a drag, and have scroll bars. They come from the library the browser shows; click one to open it there (#1392).
 - **Plexamp skins make their sounds.** Skins such as Tape and Silverline click under their keys and dials. **Skins ▸ Plexamp 5 ▸ Skin
   Sounds** turns them off (#1418).
+- **Names in Plexamp skins are links.** Click the artist, the title or the album in skins such as Shelf to open it in the library. A long title that
+  slides holds still while the pointer is on it. Swiping a song out of the queue now works on every skin's list and looks as it does in Plexamp (#1418).
 - **A new skin with each song.** **Skins ▸ Change Skin with Each Song** changes to another of your skins, of any family,
   when a new song starts: **In Order** or **Random**. **Favorites Only** keeps it to the ones you starred. Off by default (#1364).
 
