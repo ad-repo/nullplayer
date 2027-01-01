@@ -166,6 +166,15 @@ the chain lines list each id's resolution regardless of order. Then the render s
 identical, 565 of 590 images identical, and the 25 that moved are these 11 skins' list surfaces plus
 `Anexa/main-shade`, which is nondeterministic by nature.
 
+#### A list plate can be a bitmap (2026-12-31)
+
+`studio.list.background` is the older way to name the plate: a `<bitmap>`, no colour. Winamp 5.9.2 fills
+the list with its **first pixel**, themed by the bitmap's `gammagroup`, when the skin declares no
+`wasabi.list.background` colour. So `contentBackground` asks for it second, before the borrowed links.
+Without it MMD3's playlist sat on its black `wasabi.edit.background` where Winamp's is the display's
+orange. Also declared alone by ZDL Audiophile, ZDL Gold Stack, ZDL Reel-to-Reel, Reel-to-Reel (Sony)
+and patriotic; iPod nano, Pioneer Stereo V1 and Technics SA-712X declare the colour too, and it wins.
+
 #### A marker only marks when it differs from what surrounds it (B122, 2026-09-04)
 
 Reported on **Firefox** as *"the playlist current playing track loses highlight when the track is
@@ -216,44 +225,42 @@ guards are applied there too.
 #### Colour themes (`gammaset` / `gammagroup`)
 
 A theme is a set of per-channel adjustments keyed by `gammagroup` id, which bitmaps and `<color>`
-resources opt into with `gammagroup="…"`. Three rules:
+resources opt into with `gammagroup="…"`. The rules:
 
-- The value triplet is a per-channel **amount** normalized to −1…1 (`v / 4096`); 0 means "leave this
-  channel alone" under either model below.
-- **`boost` picks the model, and the skin is the authority.** There is no single right answer here —
-  picking one globally always breaks the other half of the corpus:
-  - `boost="0"` or the attribute omitted → **multiply**, `channel × (1 + amount)`. Tints real artwork
-    without washing it out. Every group in **Anexa** is `boost="0"`, as are MMD3's `Backgrounds` /
-    `Display` / `Buttons` (which carry no `boost` at all) — forcing those additive pushes midtones
-    toward white and renders MMD3's amber display as washed-out pastel.
-  - `boost` non-zero → **add**, `channel + amount`. This is how a skin recolours a black template.
-    **Anaheim Player 01** marks 57 of its 65 groups `boost="1"`; its themed bitmaps
-    (`MiniControlWheel.png`, `MiniTickerBtns.png`, `MiniBodyBtn.png`) are pure black with only an
-    alpha mask, and every `<color>` in its `studio-colors.xml` is `value="0,0,0"`. Multiplied, 0 stays
-    0 — black text on black sub-windows and hover controls that never appear.
+- **The arithmetic is Winamp's own, in whole numbers on the stored sRGB bytes** — never in linear
+  light, where CoreImage works by default. Measured 2026-12-31 on Winamp 5.9.2 for Windows with a
+  probe skin holding ramps and colour patches under several groups; the render matches the real window to
+  within 1 of 255. `WasabiGammaTransform` does it in this order:
+  1. `gray="1"` → every channel becomes the **brightest** of the three. `gray="2"` → their **mean**.
+     Neither is a luminance.
+  2. `boost` non-zero → `v / 2 + 127` for a bitmap, `v / 2 + 128` for a `<color>`. It applies with an
+     amount of 0 too, so `value="0,0,0" boost="1"` is not a no-op. This is how a skin recolours a
+     black template: **Anaheim Player 01** marks 57 of its 65 groups `boost="1"`, its themed bitmaps
+     (`MiniControlWheel.png`, `MiniTickerBtns.png`, `MiniBodyBtn.png`) are pure black with only an
+     alpha mask, and every `<color>` in its `studio-colors.xml` is `value="0,0,0"`.
+  3. Each channel × `(4096 + amount) / 4096`, rounded down, clamped to 0…255. The amount is the XML's
+     −4096…4096; 0 leaves a channel alone.
 
-  Stock `winampmodern566` draws the same line inside one skin: `boost="0"` on `Backgrounds`,
-  `boost="1"` on exactly the groups whose source colour is `0,0,0` (`wasabi.button.text`,
-  `wasabi.list.column.text`, `drawer.color.text.dark`) plus the hover-glow bitmaps.
-
-  `boost` is a mode, not a flag — MMD3 and Itemskin ship `boost="2"` alongside `boost="1"`, on the
-  same label groups. Its exact difference from `1` is **unknown**; it is treated as additive, which is
-  strictly closer than multiplying, and a spot-check of MMD3 (2026-08-23) turned up nothing visibly
-  wrong. Do not re-derive the probe if this comes up again:
-
-  - MMD3's heaviest `boost="2"` user is `MainLabel` → `label11.png`, the **"MMD3 / WINAMP-PLAYER"
-    wordmark** at the top of the main window (`player-normal.xml` `mslabel11`, x=156 y=4), in 51 of
-    83 themes. It proves nothing: the value there is `-4000,-4000,-4000` on a stencil that is already
-    black, so both models render it black.
-  - The **only clean A/B** is `CoverLabel` at value `3000,3000,3000`, identical `gray`, differing only
-    in boost: `silver1 | xblue` is `boost="1"`, the `xbox | orange`/`blue`/`pink`/`red`/`yellow`
-    family is `boost="2"`. It draws the drawer headings — `label7` "EQualizer MMD3" (EQ drawer),
-    `label9` "VISualization MMD3" (VIS drawer), `label10` "COLORThemes" (ColorThemes drawer), all
-    pure-black stencils. Open a drawer, switch between those two themes: we render both at the same
-    mid-grey, so a brightness difference in real Winamp is the tell.
-  - Secondary probe: `DisplayLabel` under `silver3 | slategray`/`slateblue`/`skyblue` or `xbox | blue`
-    — `displaylabels.png` (the STEREO/MONO and play/pause/stop glyphs in the main display) is the one
-    `boost="2"` target that is bright artwork (avg RGB 200), where the two models diverge most.
+  A bitmap's channels are premultiplied when this runs, and the lift is `127 × alpha / 255`, so a
+  soft edge takes its share of it. Alpha never changes. The ceiling is 255 and **not** the alpha, so a
+  positive amount makes a soft edge brighter than its alpha and it adds light: under `4000,510,-4000`
+  Winamp draws `(200,120,40)` at alpha 64 over black as `(98,33,0)`. Over the whole alpha ramp a
+  ceiling of 255 fits the capture to within 2, one at the alpha is out by up to 88. **A colour-space
+  conversion clips it back to the alpha**, and the window's canvas is in the display's space, so
+  `WinampModernCanvas` converts such a bitmap through `CGImage.overshootMatched(into:)`. A sweep rendered
+  in sRGB converts nothing and cannot show a fault there. Worked example:
+  Minima's black display panel under `-4096,-3470,-1600` with a boost is `(0,19,77)`, which is what its
+  own screenshot and Winamp 5.9.2 show.
+- **A PNG's colour tag is ignored.** Winamp draws the stored colours whatever the `gAMA`, `cHRM` or `iCCP`
+  chunk says; ImageIO turns the chunk into a colour space and every draw shifts the picture.
+  `WasabiResourceCache.decodedImage(from:)` gives each file the space an untagged one gets, so decode a
+  skin image through it. Minima's sheets are tagged gamma 0.40: its light blue body came out lilac, and
+  its navy panel `(29,4,64)` even with the sums above right (2026-12-31, #1409).
+- `boost="2"` (MMD3, Itemskin) is drawn as `boost="1"`.
+- **A `gammagroup` on a `<bitmapfont>` does nothing**, whether its `file=` is a path or a `<bitmap>` id
+  (probe skin, same day; MMD3's tickers and window titles are the sheet's own white). A font is tinted
+  only through the group of the `<bitmap>` it names. A group on a `<text>` does nothing either; its
+  `<color>` carries its own.
 - The **default** theme is the first gammaset in the document (skins name it freely — "clean | orange
   (default)"), not the alphabetically first name.
 - **An empty first gammaset is a theme, not a gap** (B113, measured 2026-09-04). 6 of the 47 corpus

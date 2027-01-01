@@ -150,7 +150,7 @@ final class WinampModernDemandTailTests: XCTestCase {
                                                            program: program) else { return XCTFail("no group") }
         _ = try runtime.invoke(method: "setRed", on: group, arguments: [.integer(2048)], program: program)
         XCTAssertEqual(try runtime.invoke(method: "getRed", on: group, arguments: [], program: program).integerValue, 2048)
-        XCTAssertEqual(runtime.loadedSkin.themeCoordinator.transform(group: "lcd")?.red, 0.5)
+        XCTAssertEqual(runtime.loadedSkin.themeCoordinator.transform(group: "lcd")?.red, 2048)
     }
 
     func testShowWindowOpensTheContainerHoldingAGroup() throws {

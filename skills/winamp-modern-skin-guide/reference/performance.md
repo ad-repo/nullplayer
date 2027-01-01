@@ -541,7 +541,8 @@ All three costs were repeated work, and debug showed them as clearly as release:
 
 - **A `CIContext` per themed sprite.** `WasabiResourceCache.themed` built a new context for every
   bitmap a colour theme touches, and creating one costs far more than the colour matrix it runs:
-  767 of 2758 debug samples. It is one shared static context now.
+  767 of 2758 debug samples. One shared static context fixed it. *Superseded 2026-12-31:* both are
+  gone, and `WasabiGammaTransform.apply(to:)` does the tint with integer arithmetic and no `CIContext`.
 - **A full layout per `setXmlParam`.** The origin read before each write (`reportedOrigin`) resolved
   the whole layout, and the write after it invalidated that layout again, so every param a script
   wrote at start-up rebuilt the scene, whatever its key. Only `applyContainerGeometry` uses the read,

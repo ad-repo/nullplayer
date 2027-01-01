@@ -108,8 +108,7 @@ extension WinampModernScriptRuntime {
         if let cached = scriptBitmaps.map(for: key) { return cached }
         guard scriptBitmaps.acceptsMaps,
               let data = mapData(bitmapID: bitmapID, source: scriptSource),
-              let imageSource = CGImageSourceCreateWithData(data as CFData, nil),
-              let image = CGImageSourceCreateImageAtIndex(imageSource, 0, nil) else { return nil }
+              let image = WasabiResourceCache.decodedImage(from: data) else { return nil }
         scriptBitmaps.store(image, for: key)
         return image
     }

@@ -1,10 +1,8 @@
 import Accelerate
 import AppKit
-import CoreImage
 import CoreGraphics
 import CoreText
 import Foundation
-import ImageIO
 
 struct WasabiBitmap {
     let image: CGImage
@@ -81,72 +79,6 @@ struct WasabiBitmap {
     }
 }
 
-/// A colour-theme adjustment: a per-channel amount plus the model it is applied under.
-///
-/// A `<gammagroup value="r,g,b">` carries three signed values in −4096…4096 where **0 means "leave
-/// this channel alone"**. The stored `red`/`green`/`blue` are that raw amount normalized to −1…1;
-/// `additive` picks how it combines with a pixel, and that choice belongs to the skin, not to us:
-///
-/// - `boost="0"`, or the attribute omitted → **multiply**, `channel × (1 + amount)`. This tints real
-///   artwork without washing it out. Every group in Anexa is `boost="0"`, and so are MMD3's
-///   `Backgrounds`/`Display`/`Buttons` — an additive model there pushed midtones toward white and
-///   rendered MMD3's display as washed-out pastel instead of saturated orange on black.
-/// - `boost` non-zero → **add**, `channel + amount`. This is how a skin recolors a black template.
-///   Anaheim Player 01 marks 57 of its 65 groups `boost="1"`, its themed bitmaps are pure black with
-///   only an alpha mask, and every `<color>` in its `studio-colors.xml` is `0,0,0`; under the
-///   multiplicative model 0 × anything stays 0, which is black text on a black window. Stock
-///   `winampmodern566` draws the same line — `boost="0"` on `Backgrounds`, `boost="1"` on exactly the
-///   groups whose source colour is `0,0,0` (`wasabi.button.text`, `wasabi.list.column.text`,
-///   `drawer.color.text.dark`) and on the hover-glow bitmaps.
-///
-/// MMD3 and Itemskin also ship `boost="2"`; its precise difference from `boost="1"` is unknown, so it
-/// is treated as additive too — both appear on the same label groups, and either beats multiplying.
-struct WasabiGammaTransform: Equatable {
-    /// Per-channel amount normalized to −1…1 (the XML value over 4096). 0 leaves a channel alone
-    /// under both models.
-    let red: CGFloat
-    let green: CGFloat
-    let blue: CGFloat
-    let grayscale: Bool
-    /// `true` when the skin asked for the offset model via a non-zero `boost`.
-    let additive: Bool
-
-    static let identity = WasabiGammaTransform(red: 0, green: 0, blue: 0, grayscale: false)
-    /// A zero amount is a no-op under *either* model, so the `additive` flag does not enter into it.
-    var isIdentity: Bool { red == 0 && green == 0 && blue == 0 && !grayscale }
-
-    /// Build from the raw XML attributes of one `<gammagroup>`.
-    ///
-    /// `gray` is a mode, not a flag — MMD3 uses both `gray="1"` and `gray="2"` — so any non-zero value
-    /// desaturates. `boost` is likewise a mode; see the type comment for what each value selects.
-    init(value: String, gray: String?, boost: String?) {
-        let components = value.split(separator: ",")
-            .map { CGFloat(Double($0.trimmingCharacters(in: .whitespaces)) ?? 0) }
-        let padded = (components + [0, 0, 0]).prefix(3).map { $0 }
-        let limit: CGFloat = 4096
-        self.red = padded[0] / limit
-        self.green = padded[1] / limit
-        self.blue = padded[2] / limit
-        let grayMode = Int(Double(gray ?? "0") ?? 0)
-        self.grayscale = grayMode != 0
-        let boostMode = Int(Double(boost ?? "0") ?? 0)
-        self.additive = boostMode != 0
-    }
-
-    init(red: CGFloat, green: CGFloat, blue: CGFloat, grayscale: Bool, additive: Bool = false) {
-        self.red = red
-        self.green = green
-        self.blue = blue
-        self.grayscale = grayscale
-        self.additive = additive
-    }
-
-    /// One channel through this group. `channel` and the result are both 0…1.
-    func apply(_ channel: CGFloat, amount: CGFloat) -> CGFloat {
-        additive ? channel + amount : channel * (1 + amount)
-    }
-}
-
 final class WasabiColorThemeCatalog {
     private let loadedSkin: WinampModernLoadedSkin
     private var sets: [String: [String: WasabiGammaTransform]] = [:]
@@ -220,17 +152,20 @@ final class WasabiColorThemeCatalog {
     /// One channel of a group, in the XML's −4096…4096. `channel` is 0 red, 1 green, 2 blue.
     func gammaChannel(_ channel: Int, theme: String, group: String) -> Int {
         guard let transform = sets[Self.fold(theme)]?[Self.fold(group)] else { return 0 }
-        return Int(([transform.red, transform.green, transform.blue][max(0, min(2, channel))] * 4096).rounded())
+        return [transform.red, transform.green, transform.blue][max(0, min(2, channel))]
     }
 
     /// `GammaGroup.setRed/Green/Blue` — the skin retinting a group live; `GammaSet.apply()` shows it.
     func setGammaChannel(_ channel: Int, to value: Int, theme: String, group: String) {
         let setKey = Self.fold(theme), groupKey = Self.fold(group)
-        guard let old = sets[setKey]?[groupKey] else { return }
-        var amounts = [old.red, old.green, old.blue]
-        amounts[max(0, min(2, channel))] = CGFloat(max(-4096, min(4096, value))) / 4096
-        sets[setKey]?[groupKey] = WasabiGammaTransform(red: amounts[0], green: amounts[1], blue: amounts[2],
-                                                       grayscale: old.grayscale, additive: old.additive)
+        guard var group = sets[setKey]?[groupKey] else { return }
+        let amount = max(-4096, min(4096, value))
+        switch channel {
+        case 0: group.red = amount
+        case 1: group.green = amount
+        default: group.blue = amount
+        }
+        sets[setKey]?[groupKey] = group
     }
 
     private static func fold(_ value: String) -> String {
@@ -340,10 +275,6 @@ final class WasabiResourceCache {
     private var currentCost = 0
     private var accessCounter: UInt64 = 0
     private(set) var isTornDown = false
-    /// One context for every themed sprite. Creating a `CIContext` costs far more than the colour
-    /// matrix it runs, and a themed skin decodes hundreds of sprites on a skin switch. A `CIContext`
-    /// is thread-safe, so sharing it across renderers and threads is safe.
-    private static let themeContext = CIContext(options: [.cacheIntermediates: false])
 
     init(loadedSkin: WinampModernLoadedSkin, themes: WasabiColorThemeCatalog,
          maximumCost: Int = 256 * 1_024 * 1_024) {
@@ -383,13 +314,14 @@ final class WasabiResourceCache {
     /// The pixels a cache entry holds for `definition`, and the one place a bitmap's theming is decided.
     /// A file is cut to its rect and themed by its gammagroup here. A `$solid` is generated in its
     /// resolved colour, and that colour is *already* themed: `resolvedColor` applies the same
-    /// gammagroup, so the solid path does not run `themed` and tints nothing twice. Nil when neither applies.
+    /// gammagroup, so the solid path applies no transform and tints nothing twice. Nil when neither applies.
     private func decodedImage(identifier: String, definition: WalResourceDefinition,
                               zeroIsWhole: Bool) -> CGImage? {
         if let cropped = Self.cutImage(of: definition, in: loadedSkin.vfs, zeroIsWhole: zeroIsWhole) {
             let declaredGroup = definition.attributes["gammagroup"]
-            return themed(cropped, transform: themes.transform(
-                group: WasabiSkinQuirks.gammaGroup(declared: declaredGroup) ?? declaredGroup))
+            let transform = themes.transform(
+                group: WasabiSkinQuirks.gammaGroup(declared: declaredGroup) ?? declaredGroup)
+            return transform?.apply(to: cropped) ?? cropped
         }
         guard Self.isSolid(definition) else { return nil }
         let color = WasabiSceneRenderer.resolvedColor(identifier, resources: loadedSkin.runtime.resources,
@@ -439,8 +371,7 @@ final class WasabiResourceCache {
         let key = "path:" + path.lowercased()
         if let hit = cachedBitmap(key) { return hit }
         guard let data = try? loadedSkin.vfs.data(at: path, location: location),
-              let source = CGImageSourceCreateWithData(data as CFData, nil),
-              let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return nil }
+              let image = Self.decodedImage(from: data) else { return nil }
         let cost = image.width * image.height * 4
         let bitmap = WasabiBitmap(image: image, width: image.width, height: image.height, cost: cost)
         bitmaps[key] = CachedBitmap(bitmap: bitmap, access: accessCounter)
@@ -572,8 +503,7 @@ final class WasabiResourceCache {
         let definition = loadedSkin.runtime.resources.resolvedDefinition(identifier: region.mapID)
         let path = (definition?.kind == "bitmap" ? definition?.logicalFile : nil) ?? region.mapPath
         guard let path, let data = try? loadedSkin.vfs.data(at: path),
-              let source = CGImageSourceCreateWithData(data as CFData, nil),
-              let full = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return nil }
+              let full = Self.decodedImage(from: data) else { return nil }
         guard let definition, definition.kind == "bitmap", definition.logicalFile == path else { return full }
         let x = max(0, Int(Double(definition.attributes["x"] ?? "0") ?? 0))
         let y = max(0, Int(Double(definition.attributes["y"] ?? "0") ?? 0))
@@ -592,34 +522,18 @@ final class WasabiResourceCache {
     /// string it draws — the song ticker, the time, KBPS, KHZ — while leaving no diagnostic behind,
     /// because a font with no sheet simply draws nothing.
     ///
-    /// The sheet is cached under its own key so it cannot collide with a `<bitmap>` of the same name,
-    /// and it carries the font's own `gammagroup`, or the colour theme would tint the skin's artwork
-    /// and leave its text untinted.
+    /// A `gammagroup` on the `<bitmapfont>` itself does nothing, in either form: Winamp 5.9.2 draws
+    /// MMD3's tickers in the sheet's own white. Only a declared `<bitmap>`'s own group tints a font.
     func fontSheet(for definition: WalResourceDefinition) -> WasabiBitmap? {
         guard !isTornDown else { return nil }
-        // A **declared** `<bitmap>` only. An implicit one — created because some attribute elsewhere
-        // named this same path — is the whole file with no gamma group, and taking it would leave
-        // MMD3's ticker, time, KBPS and KHZ untinted while the artwork around them stayed themed.
+        // A **declared** `<bitmap>` only. An implicit id is skin-wide: when two directories each write
+        // `font.png` it holds the first one's file, while `logicalFile` was resolved for this font.
         if let file = definition.attributes["file"],
            loadedSkin.runtime.resources.resolvedDefinition(identifier: file)?.isImplicit == false,
            let declared = bitmap(identifier: file) {
             return declared
         }
-        guard let path = definition.logicalFile else { return nil }
-        let key = "bitmapfont:" + path.lowercased()
-        if let hit = cachedBitmap(key) { return hit }
-        guard let data = try? loadedSkin.vfs.data(at: path, location: definition.source),
-              let source = CGImageSourceCreateWithData(data as CFData, nil),
-              let decoded = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return nil }
-        let sheetGroup = definition.attributes["gammagroup"]
-        let image = themed(decoded, transform: themes.transform(
-            group: WasabiSkinQuirks.gammaGroup(declared: sheetGroup) ?? sheetGroup))
-        let cost = decoded.width * decoded.height * 4
-        let sheet = WasabiBitmap(image: image, width: decoded.width, height: decoded.height, cost: cost)
-        bitmaps[key] = CachedBitmap(bitmap: sheet, access: accessCounter)
-        currentCost += cost
-        evictIfNeeded(protecting: key)
-        return sheet
+        return definition.logicalFile.flatMap { bitmap(atLogicalPath: $0, location: definition.source) }
     }
 
     /// A font for a text object, or `nil` when nothing usable could be produced. See
@@ -660,31 +574,6 @@ final class WasabiResourceCache {
     func invalidateTheme() {
         bitmaps.removeAll()
         currentCost = 0
-    }
-
-    private func themed(_ image: CGImage, transform: WasabiGammaTransform?) -> CGImage {
-        guard let transform, !transform.isIdentity else { return image }
-        var output = CIImage(cgImage: image)
-        if transform.grayscale {
-            output = output.applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: 0])
-        }
-        // Offset or scale each channel per the group's `boost` mode; alpha is left alone so the theme
-        // never dissolves a sprite's mask.
-        if transform.additive {
-            output = output.applyingFilter("CIColorMatrix", parameters: [
-                "inputRVector": CIVector(x: 1, y: 0, z: 0, w: 0),
-                "inputGVector": CIVector(x: 0, y: 1, z: 0, w: 0),
-                "inputBVector": CIVector(x: 0, y: 0, z: 1, w: 0),
-                "inputBiasVector": CIVector(x: transform.red, y: transform.green, z: transform.blue, w: 0)
-            ])
-        } else {
-            output = output.applyingFilter("CIColorMatrix", parameters: [
-                "inputRVector": CIVector(x: 1 + transform.red, y: 0, z: 0, w: 0),
-                "inputGVector": CIVector(x: 0, y: 1 + transform.green, z: 0, w: 0),
-                "inputBVector": CIVector(x: 0, y: 0, z: 1 + transform.blue, w: 0)
-            ])
-        }
-        return Self.themeContext.createCGImage(output, from: output.extent) ?? image
     }
 
     private func evictIfNeeded(protecting protectedKey: String) {

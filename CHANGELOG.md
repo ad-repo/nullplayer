@@ -73,6 +73,10 @@
   open lower, at each launch (#1374).
 - **Bento and Big Bento:** the dividers between the player, the song info and the playlist can be dragged, and
   Big Bento's song info is no longer cut off at the bottom. The song title no longer runs past its display's edge (#1349).
+- **Winamp Modern skins show their own colours.** Colour themes are worked out as Winamp does it: MMD3's display is bright orange, where
+  it was a dark mustard, and Winamp Modern Holiday 2005 and Quinto Black CT have their own greens, reds and yellows. Other skins
+  can look different once you pick another of their colour themes. The playlist of MMD3 and the ZDL skins has the skin's own background
+  too, where MMD3's was black. Minima is light blue with a navy display, where it was lilac and black (#1409).
 - **Winamp Modern:** the song title is centred in its display, where it sat 5 px too far right (#1349).
 - **AIMP skins:** closer to AIMP in three more places (#1404):
   - The time left has its minus sign, as in `-00:50`, in the 90 or so skins that show it and have room for it.

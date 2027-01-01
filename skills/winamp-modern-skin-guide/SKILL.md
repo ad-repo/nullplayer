@@ -243,6 +243,8 @@ All engine code is in `Sources/NullPlayer/WinampModern/`; all UI/controller code
 | The oscilloscope's PCM tap (B51) | `WinampModernWaveformTap.swift` |
 | Fonts + text measurement (shared) | `WasabiTextMetrics.swift` |
 | Resource cache + scene renderer | `WasabiRenderer.swift` — the spine: scene walk, clipping, dispatch |
+| A `<gammagroup>`'s arithmetic, on a colour and on a bitmap | `WasabiGammaTransform.swift` |
+| Decoding a skin's image file, its colour tag ignored | `WasabiImageDecoding.swift` |
 | Sprites, text, colour, hit testing, Layer FX | `WasabiRendererSprites.swift`, `…Text.swift`, `…Colour.swift`, `…HitTesting.swift`, `…LayerFX.swift` |
 | A layout's opening size: `defaultSize` and the content, component-room and hosted-floor fits | `WasabiRendererLayoutSizing.swift` |
 | MAKI parser + interpreter | `MakiBytecode.swift` |
