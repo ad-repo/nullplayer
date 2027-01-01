@@ -23,7 +23,8 @@
   playing and, on Plex, what sounds like the album playing. Skins can list artists, songs and genres too, and have library pages you go
   into and back out of, with a key or Escape. Shelves of covers slide under the wheel, a trackpad or a drag, and have scroll bars. They come from the library the browser shows; click one to open it there (#1392).
   On Plex they can go by style and mood and show artists like the one playing, and a skin can list every song. Skins show the playing album's and
-  artist's own numbers and stars, and its keys rate them (#1418).
+  artist's own numbers and stars, and its keys rate them (#1418). Skins with a Related page, such as Hard Bop and Metronome, fill it on
+  Plex: songs that sound like the one playing, and songs by its artist and similar ones, with keys to queue them (#1431).
 - **Plexamp skins make their sounds.** Skins such as Tape and Silverline click under their keys and dials. **Skins ▸ Plexamp 5 ▸ Skin
   Sounds** turns them off (#1418).
 - **Plexamp skins up to engine level 41** (Plexamp 5.1.0-beta.6) are supported; it was level 35 (#1418).
@@ -40,6 +41,10 @@
   or the egg for its own menu; the player's menu is under **NullPlayer** there (#1359).
 - **Winamp Modern skins:** the mute button in Quinto Black CT and GrayZ brings the sound back on the second click, where it stayed
   at 0 (#1412).
+- **The skin you pick last stays.** Picking one while another was still being added or removed could bring back the wrong skin at the next
+  launch, or the built-in player at once. In Audion, Sonique, AIMP, Plexamp and Windows Media Player skins (#1424).
+- **The Equalizer keeps its size under a Plexamp skin.** Docked under the player, it came back as wide as the player after a
+  restart (#1429).
 - **Spectrum Analyzer:** the vis_classic mode moves with the music again. In 1.2.0 it showed its background and no bars (#1363).
 - **Plexamp skins:** swiping to the queue is smooth on heavy skins, where Bleeding Edge drew about 4 frames a second, and pulling
   the player down no longer shows a black bar above it (#1369).
