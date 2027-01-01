@@ -30,6 +30,8 @@ final class PlexampSkinMainView: NSView {
     private var displayLink: CADisplayLink?
     /// What the pointer is doing: a press on a control and how it is moved (`PlexampSkinMainView+Pointer`).
     var gesture: Gesture = .idle
+    /// The part of a step a dial has been dragged since its last whole one.
+    var dialTurned = 0.0
     /// The control under the pointer.
     private(set) var hovered: PlexampRenderer.ControlKey?
     /// Asked to open the player's menu at a point in the view.
@@ -50,7 +52,8 @@ final class PlexampSkinMainView: NSView {
         case hold(index: Int, y: Double)
         case seek(Hit)
         case volume(Hit)
-        case dial(Hit, lastAngle: Double, turned: Double)
+        /// A dial held: where the pointer last was on it, and whether it has moved far enough to be a drag.
+        case dial(Hit, last: CGPoint, isTurning: Bool)
         /// A part of the shape held, which goes on from there itself (`PlexampShapeMotion.drag`).
         case shape
 
@@ -67,6 +70,8 @@ final class PlexampSkinMainView: NSView {
     /// (the player's part or the queue's, scrolled), kept for the drag that follows.
     struct Hit {
         var node: PlexampSceneNode
+        /// The dial `node` sits on, which a drag from it turns.
+        var dial: PlexampSceneNode?
         var local: (NSPoint) -> CGPoint
     }
 
@@ -371,9 +376,9 @@ final class PlexampSkinMainView: NSView {
         stage.isHalved = shape.isHalved
         stage.renderer.hoveredControl = hovered
         stage.renderer.pressedControl = gesture.pressedNode.map(PlexampRenderer.key)
-        if case .dial(_, let angle, _) = gesture {
+        if case .dial(let h, let last, _) = gesture {
             stage.machine.inputs["dialTouch"] = .float(1)
-            stage.machine.inputs["dialAt"] = .float(angle)
+            stage.machine.inputs["dialAt"] = .float(PlexampDial(h.node.node).at(last, in: h.node.frame))
         } else {
             stage.machine.inputs["dialTouch"] = .float(0)
         }
@@ -520,22 +525,25 @@ final class PlexampSkinMainView: NSView {
         let boxKey = shown.scrollsBox.map { ObjectIdentifier($0.node) }
         let columnScroll = shown.columnScroll
         // `dy` is what the scrolled box adds below it: a point in the box is moved down by its scroll.
-        func search(_ n: PlexampSceneNode, _ q: CGPoint, _ dy: CGFloat, _ area: (PlexampSceneNode) -> CGRect) -> (PlexampSceneNode, CGFloat)? {
+        func search(_ n: PlexampSceneNode, _ q: CGPoint, _ dy: CGFloat, _ area: (PlexampSceneNode) -> CGRect) -> (node: PlexampSceneNode, dy: CGFloat, dial: PlexampSceneNode?)? {
             var inner = dy
             if ObjectIdentifier(n.node) == boxKey {
                 guard let frame = shown.scrollsBox?.frame, frame.contains(CGPoint(x: q.x, y: q.y)) else { return nil }
                 inner += columnScroll
             }
             let p = CGPoint(x: q.x, y: q.y + inner - dy)
-            for child in n.children.reversed() { if let found = search(child, p, inner, area) { return found } }
-            return n.isControl && area(n).contains(q) ? (n, dy) : nil
+            let isHeld = n.type != "dial" || PlexampDial(n.node).holds(q, in: n.frame)
+            for child in n.children.reversed() {
+                if let found = search(child, p, inner, area) { return (found.node, found.dy, found.dial ?? (n.type == "dial" && isHeld ? n : nil)) }
+            }
+            return n.isControl && isHeld && area(n).contains(q) ? (n, dy, nil) : nil
         }
         func found(_ scene: PlexampScene?, origin: CGPoint, scroll: CGFloat) -> Hit? {
             let base = { (v: NSPoint) in CGPoint(x: (v.x - origin.x) / s, y: (v.y - origin.y) / s + scroll) }
             // A slider's handle past its bar's end counts only where no control has the point: a key beside the bar keeps its edge.
-            guard let scene, let (node, dy) = search(scene.root, base(v), 0, \.frame)
+            guard let scene, let (node, dy, dial) = search(scene.root, base(v), 0, \.frame)
                 ?? search(scene.root, base(v), 0, PlexampSliderHandle.reach) else { return nil }
-            return Hit(node: node, local: { CGPoint(x: base($0).x, y: base($0).y + dy) })
+            return Hit(node: node, dial: dial, local: { CGPoint(x: base($0).x, y: base($0).y + dy) })
         }
         if let column = shown.layout.column {
             return column.contains(v) ? found(shown.below, origin: column.origin, scroll: 0)
@@ -570,11 +578,6 @@ final class PlexampSkinMainView: NSView {
         return Double(min(1, max(0, v)))
     }
 
-    static func angle(_ p: CGPoint, _ n: PlexampSceneNode) -> Double {
-        // Turns clockwise from the top.
-        let a = atan2(Double(p.x - n.frame.midX), -Double(p.y - n.frame.midY)) / (2 * .pi)
-        return a < 0 ? a + 1 : a
-    }
 }
 
 /// The display link's target. The link retains its target until it is invalidated, so the link holds this

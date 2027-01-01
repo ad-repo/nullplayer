@@ -89,6 +89,9 @@ demos carry none.
   until 2026-12-30 they showed black. `testAPulledSkinLeavesNoBlackBar` pulls the corpus.
 - **`"aspectRatio": "art"` sizes a box without `contain` too** (Lucid's, Bleeding Edge's, Stretch's), by the
   cover's shape, or the artist picture's for an `image: "artist"` node; square until one is known.
+- **A dial** (`PlexampDial`, measured in 5.1.0-beta.6): `detent` along a strip is in the skin's points, not the window's; a value
+  moves by whole steps from where the drag began, and `dialTurn` by parts of one, one count for every dial, going on past `min`
+  and `max`. The few points that make a press a drag turn nothing. A drag from a key on a dial turns the dial.
 - **`opens` counts a covered window coming back into view too**, beside hidden and minimized ones, and not another app
   coming to the front (measured in 5.1.0-beta.6; `PlexampSkinHost.noteVisibility`).
 - **`similarTracks`, `relatedTracks`, `discoverTracks`** (the Related tab's lists) are inputs a skin reads as

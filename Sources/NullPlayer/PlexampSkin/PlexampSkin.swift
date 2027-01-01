@@ -164,8 +164,19 @@ final class PlexampSkin {
             throw PlexampSkinLoadError(code: "PLX0002", message: "the skin has no root")
         }
         let below = try PlexampSkinExpansion.tree(json, "below", variant: variant)
+        try checkDials(root)
+        if let below { try checkDials(below.0) }
         published.formUnion(rootNames)
         published.formUnion(below?.1 ?? [])
         return Tree(root: root, below: below?.0)
+    }
+
+    /// A dial that turns something no `dial` can: the skin is refused, not left to do nothing at each step.
+    private static func checkDials(_ root: PlexampNode) throws {
+        var bad: String?
+        root.visit { n in if bad == nil, n.type == "dial" { bad = PlexampDial(n).unknownTarget } }
+        if let bad {
+            throw PlexampSkinLoadError(code: "PLX0002", message: "a dial turns '\(bad)', which is none of volume, rate, seek or var:<name>")
+        }
     }
 }
