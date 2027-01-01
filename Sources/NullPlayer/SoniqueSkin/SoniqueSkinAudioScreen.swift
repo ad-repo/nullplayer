@@ -104,10 +104,11 @@ extension SoniqueSkinScene {
     }
 
     /// The value, 0–1 and past either end, that puts an EQ control at `y`: a drawer slider's handle centred
-    /// on it, or the graph's curve through it. Nil for a control that is neither.
+    /// on it, or the graph's curve through it. Nil for a control that is neither, and for one no longer on screen.
     func equalizerValue(_ control: SoniqueSkinControl, atY y: Int) -> Double? {
         switch control {
         case .eqSlider(let index):
+            guard state.navDrawerOpen else { return nil }
             let track = eqSliderTrack(index), handle = skin.settings.drawerSliders.handleHeight
             return 1 - Double(y - track.top - handle / 2) / Double(max(1, track.bottom - track.top - handle))
         case .eqPoint:

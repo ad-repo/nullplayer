@@ -141,7 +141,7 @@ extension SoniqueSkinPainter {
     /// The presets' tab: an outline in `BorderColor`, whose line runs on across the display, round
     /// `SystemBkColor_1` behind the labels and the arrows, and the name's slot in `SystemBkColor_2`. Pure
     /// black is not drawn for the first two: the display shows through (wireframe's outline with nothing in
-    /// it). The slot is black whatever the skin (BlueEyes).
+    /// it). The slot is always painted, black too (BlueEyes).
     private func presetTab(_ x: Int, _ bottom: Int) {
         typealias Screen = SoniqueSkinScene.AudioScreen
         let tab = Screen.tab.offset(x, bottom).cgRect, slot = Screen.nameSlot.offset(x, bottom).cgRect

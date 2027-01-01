@@ -221,7 +221,7 @@ the graph hang from the display's top-left, the rest stands on its bottom.
 | the presets' tab; its edge, whose line runs on across the display; the name's slot | `SystemBkColor_1`; `BorderColor`; `SystemBkColor_2` |
 
 A pure black tab or edge is not drawn: with an edge and a black tab the display shows through inside the outline
-(wireframe, FoxElayD, ChromeTech). The slot is black whatever is under it (BlueEyes). The parts slide in, the graph
+(wireframe, FoxElayD, ChromeTech). The slot is always painted, black too (BlueEyes). The parts slide in, the graph
 from the right over two or three seconds, slower in some skins, and stop at the same place in every skin: the graph
 at 25 px from the display's left. Wait for it before measuring. 518 of 531 displays show all 20 lines there and the other 13 at
 least 17. Checked side by side in 42 skins.

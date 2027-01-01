@@ -218,6 +218,12 @@ final class SkinSurfaceRoutingTests: XCTestCase {
             view.onCommand?(.ball(.back))
             XCTAssertEqual(view.state.navScreen, .menu)
             XCTAssertFalse(view.state.navDrawerOpen, "the drawer goes in with the screen")
+            view.onCommand?(.menu(.audio))
+            controller.mode = .mid
+            view.onCommand?(.vis)
+            XCTAssertEqual(view.state.navScreen, .visualMode)
+            XCTAssertFalse(view.state.navDrawerOpen)
+            view.onCommand?(.ball(.back))
             controller.revealEqualizer(toggle: true)
             XCTAssertEqual(view.state.navScreen, .audio)
             // The drawer's own tab moves the drawer alone.

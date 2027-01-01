@@ -166,6 +166,7 @@ final class SoniqueSkinSceneTests: XCTestCase {
         // The drawer: track 4×20 at y 82 open.
         let drawer = try navigator(open: true), handle = drawer.skin.settings.drawerSliders.handleHeight
         XCTAssertEqual(drawer.equalizerValue(.eqSlider(0), atY: 82 + handle / 2), 1)
+        XCTAssertNil(try navigator(open: false).equalizerValue(.eqSlider(0), atY: 82), "a slider held as the drawer shuts")
         // A point reads its slider, so a press on it is a drag, not a command.
         XCTAssertEqual(screen.state.host.dial(.eqPoint(19)), 0.5)
     }

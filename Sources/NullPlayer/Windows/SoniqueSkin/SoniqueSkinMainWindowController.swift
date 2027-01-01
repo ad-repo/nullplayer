@@ -171,6 +171,15 @@ final class SoniqueSkinMainWindowController: NSWindowController, MainWindowProvi
         refreshHostState()
     }
 
+    /// To another screen of the display. Leaving the audio enhancement screen takes the drawer in with it, as
+    /// Sonique's back ball does.
+    private func leaveAudioScreen(for screen: SoniqueSkinNavScreen) {
+        var state = skinView.state
+        if state.navScreen == .audio { state.navDrawerOpen = false }
+        state.navScreen = screen
+        skinView.state = state
+    }
+
     private func presetMenu(for engine: AudioEngine) -> NSMenu {
         let menu = NSMenu(), current = engine.matchingEQPreset()?.id
         for preset in EQPreset.allPresets {
@@ -193,15 +202,10 @@ final class SoniqueSkinMainWindowController: NSWindowController, MainWindowProvi
         switch control {
         case .ball(.modeUp): mode = mode == .small ? .mid : .navigator
         case .ball(.modeUpTwice), .navButton: mode = .navigator
-        // Back from the audio enhancement screen takes the drawer in with it, as Sonique does.
-        case .ball(.back):
-            var state = skinView.state
-            if state.navScreen == .audio { state.navDrawerOpen = false }
-            state.navScreen = .menu
-            skinView.state = state
+        case .ball(.back): leaveAudioScreen(for: .menu)
         case .vis, .menu(.visualMode):
             mode = .navigator
-            skinView.state.navScreen = .visualMode
+            leaveAudioScreen(for: .visualMode)
         case .songInfo, .menu(.playlist): WindowManager.shared.togglePlaylist()
         case .menu(.library): WindowManager.shared.toggleMediaLibrary()
         case .menu(.setup):
