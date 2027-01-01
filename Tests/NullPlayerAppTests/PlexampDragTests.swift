@@ -153,6 +153,30 @@ final class PlexampDragTests: XCTestCase {
         XCTAssertNil(view.acrossDrag(at: at(100, 100)))
         // Inside its unrotated frame too, the bar is held as a drag, so its `uv` is read where it is drawn, not where the tap frame puts it.
         XCTAssertEqual(view.acrossDrag(at: at(200, 605))?.isDrag, true)
+        // Its unrotated frame alone holds nothing: the turned bar and its 8 points are x 187-233 there.
+        XCTAssertNil(view.acrossDrag(at: at(155, 605)))
+    }
+
+    /// Another skin worn in the middle of a swipe starts with the player's own position, not the last skin's preview.
+    func testASkinChangeEndsASwipeAndItsPreview() throws {
+        let strip: [String: Any] = ["type": "box", "drag": 1, "axis": "x", "dragSeek": 0.5,
+                                    "style": ["position": "absolute", "left": 40, "top": 40, "width": 200, "height": 60]]
+        func skin() throws -> PlexampSkin {
+            let json: [String: Any] = ["format": 0, "name": "Strip", "landscape": "root",
+                                       "root": ["type": "box", "style": ["width": "100%", "height": "100%"], "children": [strip]]]
+            return try PlexampSkin(package: PlexampSkinPackage(url: URL(fileURLWithPath: "/strip.json"), name: "Strip", json: json, root: nil))
+        }
+        view.skin = try skin()
+        view.drawFrame(waiting: true)
+        try scroll(CGPoint(x: 100, y: 70), across: 6)
+        try scroll(CGPoint(x: 100, y: 70), across: 20)
+        view.drawFrame(waiting: true)
+        XCTAssertEqual(view.host.scrubPosition, 0.5, "the swipe previews where it would seek")
+        let rest = try XCTUnwrap(view.swiped?.rest)
+        view.skin = try skin()
+        XCTAssertNil(view.swiped)
+        XCTAssertFalse(rest.isValid, "nothing is left to let go of it later")
+        XCTAssertNil(view.host.scrubPosition)
     }
 
     /// A swipe releases where its points put the node, though UI Size changed while it was held: the scale it began at.

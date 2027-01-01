@@ -97,7 +97,7 @@ extension PlexampSkinMainView {
     }
 
     /// The node with `"axis": "x"` under a view point, whatever lies over or under it, as a drag would hold it (rotation and `dragMargin` too).
-    func acrossDrag(at v: NSPoint) -> Hit? { hit(v, on: \.dragsAcross, byDrag: true) }
+    func acrossDrag(at v: NSPoint) -> Hit? { dragHit(v, on: \.dragsAcross) }
 
     /// A sideways swipe of a trackpad drags a node with `"axis": "x"`, a point of the skin's for each it scrolls, until it has
     /// rested a moment; its first event only takes hold (measured in Plexamp 5.1.0-beta.6). False for any other scroll.
@@ -119,11 +119,16 @@ extension PlexampSkinMainView {
         return true
     }
 
+    /// Forgets a swipe without letting go of its node, for a skin worn mid-swipe: the drag is the old skin's, so no release is run on the new one.
+    func dropSwipe() {
+        swiped?.rest?.invalidate()
+        swiped = nil
+    }
+
     /// Lets go of the node a swipe has hold of.
     func endSwipe() {
         guard let swiped else { return }
-        swiped.rest?.invalidate()
-        self.swiped = nil
+        dropSwipe()
         guard case .drag(let d) = gesture else { return }
         gesture = .idle
         releaseNode(d, at: NSPoint(x: swiped.from.x + swiped.by * swiped.scale, y: swiped.from.y))
