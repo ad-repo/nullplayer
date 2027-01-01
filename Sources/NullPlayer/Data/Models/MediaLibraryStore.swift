@@ -1559,6 +1559,45 @@ final class MediaLibraryStore {
         }
     }
 
+    /// A local file's plays as `play_events` records them (playback writes only those; `playCount` has no writer).
+    func playTotals(forURL url: URL) -> (count: Int, last: Date?) {
+        guard let db = db else { return (0, nil) }
+        do {
+            let bindings: [Binding?] = [url.absoluteString]
+            let row = try db.prepare("""
+                SELECT count(*), max(played_at) FROM play_events
+                WHERE track_url = ? AND skipped = 0
+                """, bindings).failableNext()
+            return (Int(row?[0] as? Int64 ?? 0), (row?[1] as? Double).map { Date(timeIntervalSince1970: $0) })
+        } catch {
+            NSLog("MediaLibraryStore: playTotals failed: %@", error.localizedDescription)
+            return (0, nil)
+        }
+    }
+
+    /// Every local album's plays, keyed by its id as `albumSummaries` makes it, from one grouped read of `play_events`.
+    func localAlbumPlayTotals() -> [String: (count: Int, last: Date?)] {
+        guard let db = db else { return [:] }
+        do {
+            var totals: [String: (count: Int, last: Date?)] = [:]
+            for row in try db.prepare("""
+                SELECT coalesce(lt.album_artist, '') || '|' || coalesce(lt.album, 'Unknown Album') AS album_id,
+                       count(*), max(pe.played_at)
+                FROM play_events pe
+                JOIN library_tracks lt ON lt.url = pe.track_url
+                WHERE pe.skipped = 0
+                GROUP BY album_id
+                """) {
+                guard let id = row[0] as? String else { continue }
+                totals[id] = (Int(row[1] as? Int64 ?? 0), (row[2] as? Double).map { Date(timeIntervalSince1970: $0) })
+            }
+            return totals
+        } catch {
+            NSLog("MediaLibraryStore: localAlbumPlayTotals failed: %@", error.localizedDescription)
+            return [:]
+        }
+    }
+
     var analyticsConnection: Connection? { db }
 
     func updateTrackRating(trackId: UUID, rating: Int?) {

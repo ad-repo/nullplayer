@@ -45,11 +45,27 @@ final class PlexampLibraryTests: XCTestCase {
         XCTAssertEqual(read(nil), ["-1", ""])
     }
 
-    func testALocalAlbumsPlaysComeFromItsTracks() {
-        let now = Date(), track = { (count: Int, last: Date?) in LibraryTrack(url: URL(fileURLWithPath: "/\(count).mp3"), title: "t", lastPlayed: last, playCount: count) }
-        XCTAssertEqual(PlexampSkinLibrary.localPlays([track(3, now - 86400), track(5, nil), track(0, now - 3600)]), PlexampPlays(count: 8, last: now - 3600))
-        XCTAssertEqual(PlexampSkinLibrary.localPlays([track(0, nil)]), PlexampPlays(count: 0, last: nil))
-        XCTAssertEqual(PlexampSkinLibrary.localPlays([]), PlexampPlays(count: 0, last: nil))
+    /// Local plays come from `play_events` (what playback records), by file and by album in one read; skipped events aren't plays.
+    func testLocalPlaysAreReadFromTheRecordedEvents() throws {
+        let store = MediaLibraryStore.makeForTesting()
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("PlexampLibraryTests-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { store.close(); try? FileManager.default.removeItem(at: dir) }
+        store.open(at: dir.appendingPathComponent("library.sqlite"))
+        let a = URL(fileURLWithPath: "/music/a.mp3"), b = URL(fileURLWithPath: "/music/b.mp3"), now = Date()
+        store.upsertTracks([(track: LibraryTrack(url: a, title: "a", artist: "X", album: "Al", albumArtist: "X"), sig: nil),
+                            (track: LibraryTrack(url: b, title: "b", artist: "X", album: "Al", albumArtist: "X"), sig: nil)])
+        for (url, at, skipped) in [(a, now - 100, false), (a, now - 50, false), (b, now - 10, false), (a, now - 5, true)] {
+            store.insertPlayEvent(trackId: nil, trackURL: url.absoluteString, title: nil, artist: nil, album: nil, genre: nil, playedAt: at,
+                                  durationListened: 1, source: "local", skipped: skipped)
+        }
+        let file = store.playTotals(forURL: a)
+        XCTAssertEqual(file.count, 2)
+        XCTAssertEqual(try XCTUnwrap(file.last).timeIntervalSince1970, (now - 50).timeIntervalSince1970, accuracy: 0.001)
+        XCTAssertEqual(store.playTotals(forURL: URL(fileURLWithPath: "/music/none.mp3")).count, 0)
+        let album = try XCTUnwrap(store.localAlbumPlayTotals()["X|Al"])
+        XCTAssertEqual(album.count, 3)
+        XCTAssertEqual(try XCTUnwrap(album.last).timeIntervalSince1970, (now - 10).timeIntervalSince1970, accuracy: 0.001)
     }
 
     /// The probe's `player_own` cell (l39-names.json): `player.lyricsOn` is the engine's flag, whatever the skin's own `lyricsOn` is.

@@ -52,7 +52,9 @@ enum PlexampBaselines {
                 // One out of the flow pushes nothing.
                 if child.node.style["position"] as? String != "absolute" { after = row ? max(after, push) : push }
             }
-            return (row ? (rowLast ?? above) : running, after)
+            // A box of a set height keeps its size, so what is pushed inside it doesn't push what follows it.
+            let fixed = n.node.style["height"].map { ($0 as? String) != "auto" } ?? false
+            return (row ? (rowLast ?? above) : running, fixed ? pushed : after)
         }
         _ = walk(root, above: nil, grid: nil, pushed: 0)
         return moved

@@ -156,6 +156,23 @@ final class PlexampMotionTests: XCTestCase {
         XCTAssertEqual(bases[2] - bases[1], 30, accuracy: 0.51)
     }
 
+    /// Two boxes of a set height in a row: the second doesn't carry the push that went on inside the first.
+    func testTwoFixedBoxesDontPushWhatFollowsThem() throws {
+        func text(_ words: String, _ step: Int?) -> [String: Any] {
+            var t: [String: Any] = ["type": "text", "text": words, "size": 15, "lineHeight": 20]
+            if let step { t["step"] = step }
+            return t
+        }
+        let first: [String: Any] = ["type": "box", "style": ["height": 100], "children": [text("A", nil), text("B", 40)]]
+        let second: [String: Any] = ["type": "box", "style": ["height": 100], "children": [text("C", 30)]]
+        let root = try scene(["type": "box", "children": [first, second, text("D", 30)]])
+        let lines = root.children[0].children + root.children[1].children + [root.children[2]]
+        let bases = lines.map { $0.frame.minY + $0.text!.firstBaseline }
+        XCTAssertEqual(bases[1] - bases[0], 40, accuracy: 0.51)
+        XCTAssertEqual(bases[2] - bases[1], 30, accuracy: 0.51)
+        XCTAssertEqual(bases[3] - bases[2], 30, accuracy: 0.51)
+    }
+
     /// As Plexamp 5.1.0-beta.6 lays out a probe skin: no other key without a picture of its own takes room.
     func testAShuffleOrRepeatKeyWithoutChildrenIsAFingertipAcross() throws {
         func key(_ action: String, _ style: [String: Any] = [:]) -> [String: Any] { ["type": "button", "action": action, "size": 18, "style": style] }
@@ -164,6 +181,23 @@ final class PlexampMotionTests: XCTestCase {
         for (node, size) in zip(root.children, [CGSize(width: 44, height: 44), CGSize(width: 44, height: 44), CGSize(width: 20, height: 44), .zero]) {
             XCTAssertEqual(node.frame.width, size.width, accuracy: 0.5)
             XCTAssertEqual(node.frame.height, size.height, accuracy: 0.5)
+        }
+    }
+
+    func testShuffleOnIsADotUnderTheKey() throws {
+        let json: [String: Any] = ["format": 0, "name": "d", "landscape": "root", "root": ["type": "box", "fill": "#000000", "style": ["flex": 1, "alignItems": "flex-start"],
+                                   "children": [["type": "button", "action": "shuffle", "color": "#ffffff", "size": 10]]]]
+        for on in [false, true] {
+            let stage = PlexampSkinStage(skin: try PlexampSkin(package: PlexampSkinPackage(url: URL(fileURLWithPath: "/d.json"), name: "d", json: json, root: nil)), shaders: nil)
+            stage.machine.inputs["shuffled"] = .bool(on)
+            let image = try XCTUnwrap(stage.frame(window: CGSize(width: 600, height: 600), pixelRatio: 1))
+            let scale = try XCTUnwrap(stage.layout).metrics.scale
+            let dot = try XCTUnwrap(image.cropping(to: CGRect(x: 22 * scale - 1, y: 37 * scale - 1, width: 2, height: 2).integral))
+            var pixel = [UInt8](repeating: 0, count: 4)
+            let context = try XCTUnwrap(CGContext(data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(),
+                                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            context.draw(dot, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+            XCTAssertEqual(pixel[0] > 128, on)
         }
     }
 

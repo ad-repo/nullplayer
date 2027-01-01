@@ -384,8 +384,8 @@ final class PlexampSkinHost {
         plays[track.id] = PlexampPlays()
         Task { [weak self] in
             let url = track.url
-            guard let held = await Task.detached(operation: { MediaLibraryStore.shared.track(forURL: url) }).value else { return }
-            self?.plays[track.id] = PlexampPlays(count: held.playCount, last: held.lastPlayed)
+            let held = await Task.detached(operation: { MediaLibraryStore.shared.playTotals(forURL: url) }).value
+            self?.plays[track.id] = PlexampPlays(count: held.count, last: held.last)
             self?.onContentChange?()
         }
     }

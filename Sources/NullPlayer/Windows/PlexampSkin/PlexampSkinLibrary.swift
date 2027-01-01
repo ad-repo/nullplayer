@@ -236,11 +236,6 @@ final class PlexampSkinLibrary {
 
     // MARK: - Sources
 
-    /// A local album's history from its tracks: all their plays, and the latest.
-    nonisolated static func localPlays(_ tracks: [LibraryTrack]) -> PlexampPlays {
-        PlexampPlays(count: tracks.reduce(0) { $0 + $1.playCount }, last: tracks.compactMap(\.lastPlayed).max())
-    }
-
     /// Every album of a source; throws while its server isn't connected, as it is tried again.
     private static func fetch(_ source: LibraryBrowserSource) async throws -> [Album] {
         func connected(_ isConnected: Bool) throws { if !isConnected { throw URLError(.notConnectedToInternet) } }
@@ -248,12 +243,12 @@ final class PlexampSkinLibrary {
         case .radio, .youtube: return []
         case .local:
             return await Task.detached {
-                let store = MediaLibraryStore.shared, ratings = store.albumRatings()
+                let store = MediaLibraryStore.shared, ratings = store.albumRatings(), plays = store.localAlbumPlayTotals()
                 return store.albumSummaries(limit: .max, offset: 0, sort: .dateAddedDesc).enumerated().map { i, a in
                     let album = NullPlayer.Album(id: a.id, name: a.name, artist: a.artist, year: a.year, tracks: [])
-                    let tracks = store.tracksForAlbum(a.id), track = tracks.first?.toTrack()
+                    let track = store.tracksForAlbum(a.id).first?.toTrack(), total = plays[a.id]
                     return Album(id: a.id, title: a.name, artist: albumArtist(a.artist, track), year: a.year, tracks: a.trackCount, rating: ratings[a.id] ?? -1,
-                                 plays: localPlays(tracks), added: Double(-i), playable: .localAlbum(album), track: track)
+                                 plays: PlexampPlays(count: total?.count ?? 0, last: total?.last), added: Double(-i), playable: .localAlbum(album), track: track)
                 }
             }.value
         case .plex(let server):

@@ -123,11 +123,13 @@ demos carry none.
   - The whole library is fetched once per source. A browsed list lays out the rows in view alone, all as tall as the first; its covers go as they leave it.
 - **Plays** (`PlexampPlays`, `l41-inputs.json`): `lastPlayed` counts days by the calendar, so three hours ago can be 1, while `{item.lastPlayed}`
   says "3 hours ago"; 48 days are "2 months ago" and 330 "a year ago". Measured in 5.1.0-beta.6, with the same albums read alike in both.
+  A local file's and album's plays are read from `play_events` (unskipped, by `track_url`), as playback records them; the queue reads a row once, so a count doesn't move while the skin is on.
 - **`when: "beside"` is the listener's setting, `styleBeside` where the queue is**: Crossbar's queue stays below and it still wears its `beside` caption.
 - **The window's round close button** is for a skin with no `close` key in any tree, `below` and the other orientation too; one a `when` hides still
   counts, and one in a part never used doesn't (`PlexampSkin.hasCloseKey`; six probes in 5.1.0-beta.6).
 - **A `shuffle` or `repeat` button without children is 44 by 44 points**, whatever its `size`; a `width` or `height` in its style replaces that side.
-  Any other button without children draws nothing and takes no room (a probe in 5.1.0-beta.6).
+  On, it has a dot under its icon (`shuffle`, `repeat`, `repeat-one`); seen on shuffle alone. Any other button without children and without an
+  `icon` draws nothing in Plexamp, so Groen Scherm has no play key there; ours draws the action's own icon, on purpose (probes in 5.1.0-beta.6).
 - **Each `step` is from the line above where it ends up** (`PlexampBaselines`), and `safe` adds the inset to the node's own padding, `paddingVertical` too.
 - **A dotted name** (`player.playing`) is the plain input's slot, resolved as the program compiles (`PlexampCompiler.isPlayer`). `player.track.title` is refused, as in Plexamp.
 - **A text that slides is laid out whole**, past its box (`PlexampSceneNode.measure`): cut to it, nothing was left to slide.
