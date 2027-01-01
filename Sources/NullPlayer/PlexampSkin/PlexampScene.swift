@@ -251,7 +251,11 @@ final class PlexampScene {
                                pictureAspect: PlexampYogaStyle.pictureAspect(for: scene.node, machine: machine))
         if let entry = scene.entry { machine.externals["item"] = entry }
         scene.isDisabled = scene.node.controlState(machine, inEntry: scene.entry != nil) > 0
-        if scene.type != "path", PlexampRenderer.sets(scene.node, "stroke") { scene.strokeReach = CGFloat(max(0, scene.node.number("strokeWidth", machine: machine) ?? 1)) / 2 }
+        // Its children's `when`s and text read `disabled` as the renderer will draw it; the siblings after it read their own.
+        let outerDisabled = machine.inputs["disabled"]
+        defer { machine.inputs["disabled"] = outerDisabled }
+        if scene.isDisabled, scene.entryKey == nil { machine.inputs["disabled"] = .bool(true) }
+        if scene.type != "path", PlexampRenderer.sets(scene.node, "stroke") { scene.strokeReach = scene.node.strokeHalfWidth(machine: machine) }
         if scene.node.shelf != nil { shelves.append(scene) }
         if scene.node.scrollBarList != nil { scrollBars.append(scene) }
 

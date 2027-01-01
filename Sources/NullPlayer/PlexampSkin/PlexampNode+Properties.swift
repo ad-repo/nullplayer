@@ -31,6 +31,16 @@ extension PlexampNode {
         value(key, machine: machine)?.numeral
     }
 
+    /// Half the widest `strokeWidth` the node can draw with: its own, or a state block's (`hovered`, `current`, `buffering`).
+    // ponytail: an expression is read once per frame, so a width it grows past its blocks within one is cut by the layer.
+    func strokeHalfWidth(machine: PlexampMachine) -> CGFloat {
+        var widths = [number("strokeWidth", machine: machine) ?? 1]
+        for (key, block) in blocks {
+            if let raw = block["strokeWidth"] { widths.append(value("\(key).strokeWidth", raw: raw, machine: machine)?.numeral ?? 1) }
+        }
+        return CGFloat(max(0, widths.max() ?? 1)) / 2
+    }
+
     /// Whether a text slides: its `scroll` is a mode, a word.
     var scrolls: Bool { properties["scroll"] is String }
 

@@ -158,7 +158,7 @@ final class PlexampTextLayout {
     }
 
     /// How far into its cell the line's first character stands (`PlexampText.inCells`).
-    private static func cellInset(of line: CTLine) -> CGFloat {
+    static func cellInset(of line: CTLine) -> CGFloat {
         guard let first = (CTLineGetGlyphRuns(line) as? [CTRun])?.first else { return 0 }
         return (CTRunGetAttributes(first) as NSDictionary)[PlexampText.cellInset] as? CGFloat ?? 0
     }

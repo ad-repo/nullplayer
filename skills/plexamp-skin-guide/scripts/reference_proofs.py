@@ -142,7 +142,7 @@ def props():
         "item_pool": row("item.poolIndex == -1 && !item.added", order="reversed"),
         "item_shown": row("item.ready && item.appear >= 0.0 && item.appear <= 1.0 && (item.hovered || !item.hovered)", crossfade=False,
                           animate={"enter": {"fade": True, "from": "auto"}, "exit": False}),
-        "item_place": {**row("item.index >= 0 && item.index < item.count && item.count == 2 && item.current == (item.rel == 0) && item.played == (item.rel < 0) && abs(item.at - float(item.rel)) < 1.0"), "from": "current"},
+        "item_place": {**row("item.index >= 0 && item.index < item.count && item.count == min(2, queueLength - queuePosition + 1) && item.current == (item.rel == 0) && item.played == (item.rel < 0) && abs(item.at - float(item.rel)) < 1.0"), "from": "current"},
         "item_names": {**row("item.title == track.title && item.artist == track.artist"), "from": "current", "count": 1},
         "item_current": {"type": "repeat", "of": "queue", "from": "current", "count": 2,
                          "item": {"type": "box", "fill": "#808080", "current": {"fill": "#20a020"}, "style": {"width": 60, "height": 14, "marginBottom": 4}}},

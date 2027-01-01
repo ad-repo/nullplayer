@@ -22,7 +22,8 @@ enum PlexampFace {
         // The share of the widest crop the closest one is: its short side takes the face in.
         let closest = min(1, side / min(full.width, full.height)), t = min(1, max(0, zoom)), share = pow(closest, t)
         // The middle moves as the crop's edges do, so the face keeps still in the picture as it grows.
-        let way = closest < 1 ? (1 - share) / (1 - closest) : 0
+        // At `closest` 1 the crop can't grow closer, but its limit there is `t`: the face still pulls it across.
+        let way = closest < 1 ? (1 - share) / (1 - closest) : t
         let crop = CGSize(width: full.width * share, height: full.height * share)
         func middle(_ whole: CGFloat, _ face: CGFloat, _ crop: CGFloat) -> CGFloat {
             min(whole - crop / 2, max(crop / 2, whole / 2 + (face - whole / 2) * way))

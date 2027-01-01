@@ -170,7 +170,7 @@ demos carry none.
 - **Text**, measured with `l35-fixes.json` and `probes/text-width.json`: its lines stand in the middle of its box, past both ends of one too short. The tracking after a line's last letter
   doesn't count, in the text's own width, in whether it fits or in where it is aligned. A line cut after a space keeps the space before "…".
 - **A shadow falls apart from its node only where the node paints more than once** or is a `seek`, `shader`, `spectrum`, blended, or a `shuffle` or `repeat` key. A leaf that is
-  one drawing (a fill alone, a stroke alone, a text, an icon) moves by `shadowX` and `shadowY` with its shadow, which then shows only round it. The spec doesn't say so (`PlexampRenderer.fallsWithShadow`).
+  one drawing (a fill alone, a stroke alone, a text, an icon) moves by `shadowX` and `shadowY` with its shadow, which then shows only round it. The spec doesn't say so (`PlexampRenderer.fallsWithShadow`). A press is still taken where layout put it.
 - **A blended node and its shadow blend as one picture**, the node over the shadow.
 - **A `stroke` is centred on the edge**, half of it outside the box.
 - **A `knob`** takes 200 skin points of drag for its whole range, whatever its size. The first mouse move that makes it a drag isn't counted, however long: 80 window points take 0.47 in 20 moves, 0.25 in two and nothing in one. **Over a dial**, a wheel up is +1 whatever `reverse` says; sideways to the right is +1, or −1 with `reverse`.
