@@ -130,6 +130,7 @@ final class PlexampSkinMainView: NSView {
             shown = nil
             actions = []
             gesture = .idle
+            pinch = nil
             hovered = nil
             accessibilityElements = [:]
             placeShapeControls()
@@ -390,9 +391,11 @@ final class PlexampSkinMainView: NSView {
         host.library.browsed = Set(stage.listViews.keys)
         host.library.drawn = stage.libraryRows
         host.library.startsAtCurrent = Set(stage.listViews.filter(\.value.startsAtCurrent).keys)
-        for (name, view) in stage.listViews where view.rested != nil {
-            view.rested.map { host.library.rest(on: $0, of: name) }
-            stage.listViews[name]?.rested = nil
+        for (name, view) in stage.listViews {
+            if let rested = view.rested {
+                host.library.rest(on: rested, of: name)
+                stage.listViews[name]?.rested = nil
+            }
         }
         var content = host.update(stage.machine, window: flat, holds: stage.skin.holds)
         let meshes = motion?.meshes(player: player, moment(stage.machine)) ?? shape.meshes(player: player)

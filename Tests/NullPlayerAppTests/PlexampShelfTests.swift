@@ -157,4 +157,35 @@ final class PlexampShelfTests: XCTestCase {
         let stage = try stage(#"{ "type": "box", "when": "touch" }, { "type": "box", "when": "!touch" }"#, entries: 0)
         XCTAssertEqual(try draw(stage).children.count, 1)
     }
+
+    func testAShelfsEntriesMoveByTheShelfNotByTheRepeatsEase() throws {
+        let stage = try stage(shelf(#", "start": "current""#), entries: 15, current: 5)
+        try draw(stage)
+        stage.content.lists["all"]?.current = 7
+        stage.listViews["all"]?.go(to: 7, slides: false)
+        let rows = try draw(stage).children[0].children[0].children
+        let seven = try XCTUnwrap(rows.first { index($0) == 7 })
+        XCTAssertEqual(seven.drawnMove?.by.x ?? 9, 0, accuracy: 0.001, "where the shelf has it, not an ease from where it was when the shelf rested on 5")
+    }
+
+    func testAScrollBarInTheQueueMovesItsThumbToo() throws {
+        let json: [String: Any] = ["format": 0, "name": "q", "landscape": "root", "queueAt": "below", "lists": ["all": ["of": "albums"]],
+                                   "root": ["type": "box", "style": ["flex": 1]],
+                                   "below": ["type": "box", "style": ["flex": 1], "children": [
+                                       ["type": "repeat", "of": "lists.all", "browse": true, "style": ["height": 150], "item": ["type": "button", "action": "open", "style": ["height": 30]]],
+                                       ["type": "box", "dragScroll": "lists.all", "style": ["width": 20, "height": 150, "alignItems": "center"],
+                                        "children": [["type": "box", "thumb": "lists.all", "style": ["width": 6, "height": 44]]]]]]]
+        let stage = PlexampSkinStage(skin: try PlexampSkin(package: PlexampSkinPackage(url: URL(fileURLWithPath: "/q.json"), name: "q", json: json, root: nil)), shaders: nil)
+        stage.content.hasLibrary = true
+        stage.content.lists["all"] = PlexampLibraryList(state: .ready, entries: (0..<138).map { .init(title: "Album \($0)") }, current: -1)
+        _ = stage.frame(window: CGSize(width: 960, height: 640), pixelRatio: 1)
+        let track = try XCTUnwrap(stage.lastBelow?.scrollBars.first)
+        // The queue is laid out again only while the page is scrolled into it.
+        stage.scroll = 20
+        stage.browse(track: track, toShare: 0.5)
+        _ = stage.frame(window: CGSize(width: 960, height: 640), pixelRatio: 1)
+        let moved = try XCTUnwrap(stage.lastBelow?.scrollBars.first)
+        let thumb = try XCTUnwrap(moved.thumb)
+        XCTAssertEqual(thumb.frame.minY - moved.frame.minY, 0.5 * (150 - 44), accuracy: 0.5, "the thumb in the queue is where its list has got to")
+    }
 }

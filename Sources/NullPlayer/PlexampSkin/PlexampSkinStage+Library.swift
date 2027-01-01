@@ -38,6 +38,13 @@ extension PlexampSkinStage {
         }
     }
 
+    /// Places what a scene's lists show: its `browse` rows, its shelves and the thumbs of its scroll bars.
+    func placeLists(_ scene: PlexampScene) {
+        placeLibraryRows(scene)
+        placeShelves(scene)
+        placeThumbs(scene)
+    }
+
     /// Moves the rows of each `browse` list of `scene` to where the listener has scrolled them.
     func placeLibraryRows(_ scene: PlexampScene) {
         for list in scene.libraryLists {
@@ -58,11 +65,10 @@ extension PlexampSkinStage {
     /// Takes the size of each shelf of `scene`. One that has just come up is at the picked entry, or at the one playing if it
     /// says so; one that `picks` slides to an entry picked since.
     func placeShelves(_ scene: PlexampScene) {
-        var up: Set<ObjectIdentifier> = []
         for n in scene.shelves {
             guard let name = n.node.shelf, let list = content.lists[name], !list.entries.isEmpty, measure(n, as: name) else { continue }
             let id = ObjectIdentifier(n.node), picks = listViews[name]?.shelf?.picks == true
-            up.insert(id)
+            shelvesThisFrame.insert(id)
             let isNew = !shelvesUp.contains(id)
             if picks, list.picked >= 0, isNew || listViews[name]?.pickedSeen != list.picked {
                 listViews[name]?.go(to: list.picked, slides: !isNew)
@@ -71,7 +77,6 @@ extension PlexampSkinStage {
             }
             if picks { listViews[name]?.pickedSeen = list.picked }
         }
-        shelvesUp = up
     }
 
     /// Gives a list's view the shelf `n` is; false for one with no `step`.

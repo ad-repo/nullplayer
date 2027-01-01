@@ -184,4 +184,13 @@ final class PlexampSkinMainViewTests: XCTestCase {
         // A second at 60 frames a second, written here rather than read from `restFrames`, so a change to that constant fails.
         XCTAssertEqual(drawn(ticks: 200), 60, accuracy: 4, "then it rests")
     }
+
+    func testASkinChangeEndsAPinch() throws {
+        let view = PlexampSkinMainView(frame: NSRect(x: 0, y: 0, width: 400, height: 300))
+        view.skin = try PlexampSkinDefault.skin()
+        let node = PlexampSceneNode(node: PlexampNode(type: "box", properties: ["pinch": true], style: [:], children: [], item: nil, blocks: [:], when: []), entry: nil)
+        view.pinch = (PlexampSkinMainView.Hit(node: node, skin: { $0 }, local: { $0 }), 1, 0)
+        view.skin = try PlexampSkinDefault.skin()
+        XCTAssertNil(view.pinch, "a pinch of the old skin doesn't go on into the new one")
+    }
 }

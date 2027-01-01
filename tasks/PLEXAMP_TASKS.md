@@ -5,7 +5,7 @@ rows — nothing else. Read `skills/plexamp-skin-guide/SKILL.md` before picking 
 
 - The locked decisions are [`docs/plexamp/phase-0-decision-record.md`](../docs/plexamp/phase-0-decision-record.md).
 - Rows are numbered `P1`, `P2`, … in the order filed; a closed row is removed in the change that
-  closes it, to [`docs/plexamp/backlog-archive.md`](../docs/plexamp/backlog-archive.md). The next free number is P78.
+  closes it, to [`docs/plexamp/backlog-archive.md`](../docs/plexamp/backlog-archive.md). The next free number is P79.
 - A row where the engine departs from the spec or from Plexamp at a level already built says `**Level <n> bug.**` after its title, and
   `**Blocks qualification**` too if it stops the level from qualifying (`skills/plexamp-compatibility/SKILL.md` § *Route 5*).
 - Every row that touches `App/` ends with the other families' sweeps byte-identical to the capture before it.
@@ -77,6 +77,7 @@ each cell's node 60x60 points unless it says otherwise. `PlexampReferenceSkinTes
 | P75 | **`{item.rel}` in a text shows its number; Plexamp leaves it blank.** **Level 35 bug.** Seen 2027-01-01 in 5.1.0-beta.6 with `{item.rel} {item.title}` on a library list; a queue's row is not checked. `=item.rel` works in both | 0 | the same text reads the same in both, on a queue and a library list |
 | P76 | **A held list of lyrics ignores `order: "reversed"`.** A `repeat` of `lyrics` or `words` with `anchor` or `browse` is laid out first line first whatever `order` says: `PlexampLyricRows` counts on it. Read from the source (CodeRabbit, #1411); no installed skin does it, and Plexamp wasn't asked | 0 | such a list is drawn as Plexamp draws it |
 | P77 | **Lyrics that failed to load stay away until the track changes.** `LyricsProvider.lyrics(for:)` gives nil both for a song with none and for a server that failed, so `PlexampSkinLyrics` can't tell which to ask again. Needs the two told apart in `Lyrics/`, which the Lyrics window shares. Read from the source (CodeRabbit, #1411) | not counted | with the server back, playing the song again shows its lyrics |
+| P78 | **One list showing both as a shelf and as `browse: true` rows loses the shelf's bounds each frame.** They share one place, as the spec has it, but `placeLibraryRows` measures the list as rows and clears its `shelf`, then `placeShelves` sets it again, so the place is held to two sets of bounds in turn. Read from the source in the review of the shelves, not tried; no installed skin does it. Plexamp with a shelf and a `picks` page of one list up used the first's `step` | 0 | with both up, each scrolls the list to both its ends and it stays where it is left |
 | P66 | **Most of level 35 is not proven by a reference skin.** `compat.py qualify` on 2026-12-31: 263 unproven at level 35 or below: named in the engine's source, in no `l35-*.json` cell, so nothing shows that they do anything (P47's `opens` is one). `compat.py gaps --status unproven` lists them, the most used by the corpus first | the counts are in that list | `qualify 35` has no `unproven` line: each name has a cell that is right here and in Plexamp, or a reason under `declined` that the user gave |
 
 ## Past level 35

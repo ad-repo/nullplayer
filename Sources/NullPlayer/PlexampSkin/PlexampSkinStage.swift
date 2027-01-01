@@ -54,8 +54,8 @@ final class PlexampSkinStage {
     /// How far each library list is scrolled, and those the last frame's nodes and program read (`noteLists`).
     var listViews: [String: PlexampListView] = [:]
     var askedLists: Set<String> = []
-    /// The shelves the last frame had entries for.
-    var shelvesUp: Set<ObjectIdentifier> = []
+    /// The shelves the last frame had entries for, and those this frame has so far (each scene of a frame places its own).
+    var shelvesUp: Set<ObjectIdentifier> = [], shelvesThisFrame: Set<ObjectIdentifier> = []
     /// The entries the last frame drew of each.
     var libraryRows: [String: Range<Int>] = [:]
     private var followTarget: Int?
@@ -279,6 +279,7 @@ final class PlexampSkinStage {
     private func paint(_ window: CGSize, pixelRatio: Double, isSplit: Bool, canvas: (PlexampPlane.Kind) -> CGContext?) -> Bool {
         let layout = share(window)
         self.layout = layout
+        (shelvesUp, shelvesThisFrame) = (shelvesThisFrame, [])
         if layout.column != nil { scroll = 0 }
         let variant = setWindowInputs(layout)
         PlexampFrameClock.measure("program") {
@@ -296,9 +297,7 @@ final class PlexampSkinStage {
         // The lists' eases run on this frame's clock, which the draw below starts too late for.
         renderer.motion.beginFrame(now: machine.inputs["realTime"].number)
         holdLyrics(scene)
-        placeLibraryRows(scene)
-        placeShelves(scene)
-        placeThumbs(scene)
+        placeLists(scene)
         lastScene = scene
         publish(scene, origin: CGPoint(x: layout.player.minX / layout.scale, y: layout.player.minY / layout.scale))
         func surface(_ kind: PlexampPlane.Kind) -> Surface? {
@@ -408,7 +407,7 @@ final class PlexampSkinStage {
         belowHeight = 0
         guard let below = lastBelow else { return }
         holdLyrics(below)
-        placeLibraryRows(below)
+        placeLists(below)
         scrollColumn(below)
         publish(below, origin: CGPoint(x: column.minX / s, y: column.minY / s), merging: true)
         let box = scrollsBox.map { (ObjectIdentifier($0.node), $0.frame, columnScroll, Self.fade(skin.package.json)) }
@@ -456,7 +455,7 @@ final class PlexampSkinStage {
         }
         if let below {
             holdLyrics(below)
-            placeLibraryRows(below)
+            placeLists(below)
         }
         if let below { belowHeight = below.contentHeight } else if !hasBelow { belowHeight = 0 }
         scroll = min(max(0, scroll), belowHeight)
