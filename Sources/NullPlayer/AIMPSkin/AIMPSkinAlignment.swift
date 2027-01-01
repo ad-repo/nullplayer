@@ -148,9 +148,10 @@ enum AIMPSkinAlignment {
     /// in the order given. Each takes its `Size`, else the larger of its `SizeMinimal` and `minimums`
     /// (what it holds needs) along the axis, with its `AlignmentMargins`; those whose `SizeMaximal` lets
     /// them grow split what is left evenly, a capped one's surplus going to the rest (Office 2016's
-    /// ribbon groups, Play Music AIO's header areas). One grows no further than its `limits`, where it has one. The slots, in `items` order.
+    /// ribbon groups, Play Music AIO's header areas), or `byMinimum` in proportion to what each starts with. One grows
+    /// no further than its `limits`, where it has one. The slots, in `items` order.
     static func share(_ rect: CGRect, among items: [AIMPSkinItem.Layout], vertical: Bool, limits: [CGFloat?] = [], minimums: [CGFloat]? = nil,
-                      gap: CGFloat) -> [CGRect] {
+                      byMinimum: Bool = false, gap: CGFloat) -> [CGRect] {
         let gaps = gap * CGFloat(max(0, items.count - 1))
         func extent(_ size: CGSize?) -> CGFloat? { AIMPSkinItem.Layout.extent(size, vertical: vertical) }
         func margins(_ item: AIMPSkinItem.Layout) -> CGFloat {
@@ -159,18 +160,22 @@ enum AIMPSkinAlignment {
         var lengths = items.indices.map { i in
             max(extent(items[i].size) ?? extent(items[i].sizeMinimal) ?? 0, minimums?[i] ?? 0) + margins(items[i])
         }
+        // By minimum, a pane with none takes none; with none at all among them, evenly.
+        let minimal = items.indices.map { lengths[$0] - margins(items[$0]) }
+        let weights = byMinimum && minimal.contains { $0 > 0 } ? minimal : items.map { _ in 1 }
         let caps = items.indices.map { i in
             (extent(items[i].size) ?? extent(items[i].sizeMaximal) ?? (limits.indices.contains(i) ? limits[i] : nil)).map { $0 + margins(items[i]) }
         }
         func grows(_ i: Int) -> Bool { caps[i].map { cap in lengths[i] < cap } ?? true }
-        var growing = items.indices.filter(grows)
+        var growing = items.indices.filter { weights[$0] > 0 && grows($0) }
         var left = (vertical ? rect.height : rect.width) - gaps - lengths.reduce(0, +)
         while left > 0.5, !growing.isEmpty {
-            let each = left / CGFloat(growing.count)
+            let total = growing.reduce(0) { $0 + weights[$1] }, room = left
             left = 0
             for i in growing {
-                let grown = min(lengths[i] + each, caps[i] ?? .infinity)
-                left += lengths[i] + each - grown
+                let full = lengths[i] + room * weights[i] / total
+                let grown = min(full, caps[i] ?? .infinity)
+                left += full - grown
                 lengths[i] = grown
             }
             growing = growing.filter(grows)

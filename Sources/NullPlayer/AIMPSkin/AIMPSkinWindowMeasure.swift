@@ -560,14 +560,40 @@ extension AIMPSkinRenderer {
     /// each side no larger than what it holds lets it take (`mostSize`) and no smaller than `natural`.
     /// AIMP 5.40 opens Soot's settings, `InitialSize` 0,710, 648 tall: all its scroll view holds. A
     /// synthetic window of a 45-px bar over 400 px of scrolled rows opens 445 tall with 710, 250 with
-    /// 250, and 45 with none. Nil for none given. A window the user sizes holds it, as any size,
-    /// within four times the natural one (`AIMPSkinSizing.clamped`).
+    /// 250, and 45 with none. Nil for none given, unless the deck needs room for its playlist
+    /// (`playlistRoom`). A window the user sizes holds it, as any size, within four times the natural
+    /// one (`AIMPSkinSizing.clamped`).
     static func initialSize(_ skin: AIMPSkin, form formName: String? = nil, natural: CGSize) -> CGSize? {
-        guard let initial = skin.index.initialSizes[formName ?? ""] else { return nil }
+        guard let initial = skin.index.initialSizes[formName ?? ""]
+            ?? (formName == nil ? playlistRoom(skin, natural: natural) : nil) else { return nil }
         let most = mostSize(skin, form: formName, state: AIMPSkinState())
         let size = CGSize(width: max(natural.width, min(initial.width, most.width)),
                           height: max(natural.height, min(initial.height, most.height)))
         // A size the renderer will not draw (`AIMPSkinPolicy.isDrawable`) is no opening size: the natural one opens instead.
         return AIMPSkinPolicy.isDrawable(size) ? size : nil
+    }
+
+    /// The size a deck the user can make taller opens at when its natural one has no room for one row of
+    /// the playlist it holds: tall enough for 10. Deliberately not AIMP's, whose 5.40 opens iTunes10 as a strip with
+    /// no playlist in sight (#1377, the maintainer's decision). Nil for any other deck.
+    private static func playlistRoom(_ skin: AIMPSkin, natural: CGSize) -> CGSize? {
+        let openingRows: CGFloat = 10
+        guard let sizing = skin.index.sizing[""], !sizing.locksHeight else { return nil }
+        let layout = AIMPSkinLayout(flow: AIMPSkinDataflow(skin: skin, host: .init(), state: .init()))
+        func list(_ height: CGFloat) -> (height: CGFloat, row: CGFloat)? {
+            layout.tree(size: CGSize(width: natural.width, height: height))?.offers.targets.lazy.compactMap { target in
+                guard case .playlist(let rows) = target.kind else { return nil }
+                return ((target.visibleRect ?? target.rect).height, rows.metrics.item)
+            }.first
+        }
+        let shown = list(natural.height)?.height ?? 0
+        guard let tall = list(natural.height * 4), tall.height > shown, shown < tall.row else { return nil }
+        // An `AutoHide` playlist shows none below its threshold, so it is measured again a row taller until it shows
+        // them; one that never does within what the window may take opens at the first height.
+        let rows = openingRows * tall.row, first = (natural.height + rows - shown).rounded(.up)
+        // The window's maximum is tested too: a step may stop short of it.
+        let top = natural.height * 4
+        let height = (stride(from: first, through: top, by: tall.row) + [top]).first { (list($0)?.height ?? 0) >= rows } ?? first
+        return CGSize(width: natural.width, height: height)
     }
 }

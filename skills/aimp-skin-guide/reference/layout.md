@@ -71,7 +71,9 @@ nested `items/item` (`LayoutContainer`, `LayoutItem`, `LayoutTexture`, `LayoutTa
 An AIMP 3.0 deck (`MainFrame.xml`) sizes from its edges where `main.ini`'s `[MainFrame]` gives a
 `SizingHitTestAreaWidth`. Its root `layout` locks a side with `AllowResizeByWidth`/`AllowResizeByHeight`
 `0`: one side locked, it sizes by the other alone (AIMP 5.40 grows Millenium AIO v1.0 from its
-bottom edge, not its right); both locked, it is fixed (Glass Elegant at 332x475).
+bottom edge, not its right); both locked, it is fixed (Glass Elegant at 332x475). An AIMP 4 deck of nothing but side
+panels, one with `AllowResizeByHeight` False, keeps its height: AIMP 5.40 widens LP, a 300-px cover beside its docked
+playlist, by its right edge, leaving a gap between the two, and moves the window for a drag at its bottom (#1382).
 The band a drag sizes from (`AIMPSkinSizing.edges`) runs that deep inside the skin's visible
 edge and as far out over its soft shadow. AIMP 5.40 takes only the inside: on Black Glass v3.1,
 whose shadow is 5 px, a press 8 px up sizes and one at 1 or 4 px does not, which read as "no
@@ -107,10 +109,16 @@ cursor rect, which stayed an arrow at times after the window moved.
    (`AIMPSkinItem.Layout.init(_:parentIsRow:)`). They go in `AlignmentLevel` order (AIMP 5.40: Soot's
    Prev, PlayPause and Next, written Next first, and its title bar's menu key, level 0 written last),
    but a `LayoutSplitView`'s panes go as written (AIMP 5.40 sets AndroEvolution's playlist pane, level
-   1, left of its file-info pane, level 0; ad-repo/nullplayer#1168): each takes its `Size`, else the larger of its `SizeMinimal`
+   1, left of its file-info pane, level 0; ad-repo/nullplayer#1168), those with `AutoHide` after the others by
+   `AutoHideParentSizeThreshold` (M5's Mini Player: its title, from 300 px, left of its seek bar, from 500, written
+   first; #1384): each takes its `Size`, else the larger of its `SizeMinimal`
    and what it holds needs (LX-tix's cover beside its info panel), and those whose `SizeMaximal`
    allows split the rest evenly (`AIMPSkinAlignment.share`: Office 2016's ribbon groups, Red Bias's
-   library beside its playlist, FLAT DARK's caption: a 64-px icon, the title, 192 px of keys). An
+   library beside its playlist, FLAT DARK's caption: a 64-px icon, the title, 192 px of keys). A split view's
+   panes split it in proportion to those minimums instead, evenly when none has one, and a pane left no room is not
+   drawn: AIMP 5.40 gives M5's seek bar (200) and title (80) 261 and 119 px in a 780-px Mini Player, 711 and 299 in a
+   1,410-px one, and its second title, with no minimum, none (2026-12-31, #1384; of 27 corpus skins with a split view of
+   several clients, it moves M5, Mareala 4 and Green meadow, wider than they open). An
    empty client (Soot's filler over its version and credits) gets no room beside one that can grow,
    and what is left over where each of the others is held to a size. Empty means no size along the
    row, no picture or colour, no control shown and only empty items inside (`AIMPSkinLayout.isHollow`):
@@ -173,7 +181,11 @@ cursor rect, which stayed an arrow at times after the window moved.
    skin and Analogue's About links; `AIMPSkinFont.init(declared:over:clearIsDelphi:)`).
 6. A form opens at its `Schema.xml` `InitialSize`, held between the least and the most its contents
    take (`AIMPSkinRenderer.initialSize`; AIMP 5.40, same synthetic skins); a side of 0, or no
-   `InitialSize`, is the least. A scroll view asks for its own `SizeMinimal` height and no more, and
+   `InitialSize`, is the least. **Not as AIMP, on purpose** (#1377, the maintainer's decision, 2026-12-31): a deck the
+   user can make taller, with no `InitialSize` and no room for one row of its playlist, opens with room for 10
+   (`playlistRoom`): iTunes10 498 px tall, where AIMP 5.40 opens a 145-px strip, and 35 more of the 797. Its least size
+   is unchanged, and a size the user set is kept. Under 3 rows was tried and turned down: 199 skins, most of them compact
+   decks that show a track or two. A scroll view asks for its own `SizeMinimal` height and no more, and
    takes at most what it scrolls (or that minimum, if larger); a bar takes its own height; a client
    stops at its `SizeMaximal`. So Soot's settings (0,710) open 648 tall: 575 scrolled + 18 margin +
    45 caption + 10 shadow. A main form with no
@@ -571,7 +583,8 @@ neither also sizes, by its band alone and on the unlocked pages only, up to what
 drags ZiX v3.6's equalizer window (340x164) on its Visualization page, to 670 wide (its 640-px screen and
 strips), takes it back to 340x164 on the other two pages, and leaves it there when Visualization shows
 again. Without a `VisualDisplay` there it stays fixed (`tasks/AIMP_TASKS.md` row 199). The Mini Player (`TrayControl`) is the exception: its band alone sizes it, along the
-sides neither its root item nor its start page locks. AIMP 5.40 drags Analogue's 239 to 539 wide and
+sides that neither its root item, its start page nor the one client filling each, all the way down, locks (M5's height
+lock is three levels under its start page, #1384). AIMP 5.40 drags Analogue's 239 to 539 wide and
 AimpModern's 596 to 746, their heights held by their start pages (#1161); the photo-real decks' trays
 lock both sides and stay fixed.
 
