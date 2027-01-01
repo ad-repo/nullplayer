@@ -26,18 +26,16 @@ struct PlexampNodeDrag {
     /// Points a second over the last moments; 0 for a pointer that has stopped.
     private var velocity: PlexampValue {
         guard let a = trail.first, let b = trail.last, b.time > a.time,
-              ProcessInfo.processInfo.systemUptime - b.time < Self.trailTime else { return Self.point(0, 0) }
-        return Self.point((b.at.x - a.at.x) / (b.time - a.time), (b.at.y - a.at.y) / (b.time - a.time))
+              ProcessInfo.processInfo.systemUptime - b.time < Self.trailTime else { return .point(0, 0) }
+        return .point((b.at.x - a.at.x) / (b.time - a.time), (b.at.y - a.at.y) / (b.time - a.time))
     }
-
-    static func point(_ x: CGFloat, _ y: CGFloat) -> PlexampValue { .vector(SIMD4(Double(x), Double(y), 0, 0), 2) }
 
     /// What the program reads with the pointer at `v`.
     func record(at v: NSPoint, node: PlexampValue) -> [String: PlexampValue] {
         let p = hit.skin(v), s = hit.skin(start), l = hit.local(v), f = hit.node.frame
         return ["held": .bool(true), "ended": .bool(false), "id": .int(hit.node.dragID ?? 0), "node": node,
-                "pos": Self.point(p.x, p.y), "start": Self.point(s.x, s.y),
-                "uv": Self.point((l.x - f.minX) / max(f.width, 1), (l.y - f.minY) / max(f.height, 1)), "velocity": velocity]
+                "pos": .point(p.x, p.y), "start": .point(s.x, s.y),
+                "uv": .point((l.x - f.minX) / max(f.width, 1), (l.y - f.minY) / max(f.height, 1)), "velocity": velocity]
     }
 
     /// `drag.ended` is lit for the one frame after it is let go.
@@ -49,12 +47,6 @@ struct PlexampNodeDrag {
 }
 
 extension PlexampSkinMainView {
-    /// Where a drag takes hold of `n`: its box and `dragMargin` points round it, 8 unless given.
-    func dragReach(_ n: PlexampSceneNode) -> CGRect {
-        let margin = (n.node.properties["dragMargin"] as? NSNumber).map { CGFloat($0.doubleValue) } ?? 8
-        return n.frame.insetBy(dx: -margin, dy: -margin)
-    }
-
     func holdNode(_ h: Hit, at v: NSPoint) {
         let d = PlexampNodeDrag(h, at: v)
         gesture = .drag(d)
@@ -76,7 +68,7 @@ extension PlexampSkinMainView {
     /// Lets go: the player seeks where `dragSeek` has it and plays or pauses as `dragPlay` says, if it was moved.
     func releaseNode(_ d: PlexampNodeDrag, at v: NSPoint) {
         NSCursor.openHand.set()
-        change { [host] stage in
+        change { [host, weak self] stage in
             let seek = d.isMoved ? Self.number("dragSeek", d, stage) : nil, play = d.isMoved ? Self.number("dragPlay", d, stage) : nil
             var r = d.record(at: v, node: stage.published(d.hit.node))
             // No longer held, in the handler too (measured in Plexamp 5.1.0-beta.6).
@@ -85,7 +77,7 @@ extension PlexampSkinMainView {
             stage.machine.runHandler("onRelease", [.record(r)])
             host.scrubPosition = nil
             if let seek, seek >= 0 { host.seek(toShare: min(1, seek)) }
-            if let play, play >= 0 { host.perform(play > 0 ? .play : .pause, menuAt: { _ in }, queue: {}) }
+            if let play, play >= 0 { self?.perform(play > 0 ? .play : .pause) }
         }
     }
 

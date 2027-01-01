@@ -73,8 +73,8 @@ final class PlexampSkinMainView: NSView {
     /// (the player's part or the queue's, scrolled), kept for the drag that follows.
     struct Hit {
         var node: PlexampSceneNode
-        /// The dial `node` sits on, which a drag from it turns.
-        var dial: PlexampSceneNode?
+        /// The dial `node` sits on, which a drag from it turns, and a view point as over that dial.
+        var dial: (node: PlexampSceneNode, local: (NSPoint) -> CGPoint)?
         /// Whether the press takes hold of `node` by its `drag`, rather than press it.
         var isDrag = false
         /// A view point in the skin's own points, and as one over `node` where layout put it.
@@ -543,7 +543,7 @@ final class PlexampSkinMainView: NSView {
             return (CGPoint(x: q.tap.x, y: q.tap.y + shown.columnScroll), CGPoint(x: q.drag.x, y: q.drag.y + shown.columnScroll))
         }
         // `path`: the nodes down to the one found, the root first.
-        typealias Found = (path: [PlexampSceneNode], dial: PlexampSceneNode?)
+        typealias Found = (path: [PlexampSceneNode], dial: (node: PlexampSceneNode, above: [PlexampSceneNode])?)
         /// The topmost node that `takes` a press at its place.
         func search(_ n: PlexampSceneNode, _ outside: Place, _ above: [PlexampSceneNode], _ takes: (PlexampSceneNode, Place) -> Bool) -> Found? {
             let q = enter(n, outside), path = above + [n]
@@ -551,27 +551,33 @@ final class PlexampSkinMainView: NSView {
             let isHeld = n.type != "dial" || PlexampDial(n.node).holds(q.tap, in: n.frame)
             for child in n.children.reversed() {
                 if let found = search(child, inside(n, q), path, takes) {
-                    return (found.path, found.dial ?? (n.type == "dial" && isHeld ? n : nil))
+                    guard found.dial == nil, n.type == "dial", isHeld else { return found }
+                    return (found.path, (node: n, above: above))
                 }
             }
-            return isHeld && takes(n, q) ? (path, nil) : nil
+            guard isHeld, takes(n, q) else { return nil }
+            return (path, nil)
         }
         func found(_ scene: PlexampScene?, origin: CGPoint, scroll: CGFloat) -> Hit? {
             let base = { (v: NSPoint) in CGPoint(x: (v.x - origin.x) / s, y: (v.y - origin.y) / s + scroll) }
+            /// A view point over `n`, as its `above` ancestors and it place it: by a drag's rule or a tap's.
+            func local(_ n: PlexampSceneNode, above: [PlexampSceneNode], isDrag: Bool) -> (NSPoint) -> CGPoint {
+                { v in
+                    let p = enter(n, above.reduce((base(v), base(v))) { inside($1, enter($1, $0)) })
+                    return isDrag ? p.drag : p.tap
+                }
+            }
             guard let scene else { return nil }
             let at = (base(v), base(v))
             // A slider's handle past its bar's end counts only where no control has the point: a key beside the bar keeps its edge.
             let control = search(scene.root, at, []) { $0.isControl && $0.frame.contains($1.tap) }
                 ?? search(scene.root, at, []) { $0.isControl && PlexampSliderHandle.reach(of: $0).contains($1.tap) }
             // A control has the press even under a node that drags (measured in Plexamp 5.1.0-beta.6).
-            guard let hit = control ?? search(scene.root, at, [], { $0.dragID != nil && dragReach($0).contains($1.drag) }),
+            guard let hit = control ?? search(scene.root, at, [], { $0.dragID != nil && $0.dragReach.contains($1.drag) }),
                   let node = hit.path.last else { return nil }
             let isDrag = control == nil
-            return Hit(node: node, dial: hit.dial, isDrag: isDrag, skin: base, local: { v in
-                let place = hit.path.dropLast().reduce((base(v), base(v))) { inside($1, enter($1, $0)) }
-                let p = enter(node, place)
-                return isDrag ? p.drag : p.tap
-            })
+            return Hit(node: node, dial: hit.dial.map { (node: $0.node, local: local($0.node, above: $0.above, isDrag: false)) },
+                       isDrag: isDrag, skin: base, local: local(node, above: Array(hit.path.dropLast()), isDrag: isDrag))
         }
         if let column = shown.layout.column {
             return column.contains(v) ? found(shown.below, origin: column.origin, scroll: 0)

@@ -247,7 +247,7 @@ extension PlexampScatter {
         // Every control is on a piece, or it couldn't be reached.
         shown.scene.visit { n in
             let r = CGRect(x: player.minX + n.frame.minX * scale, y: player.minY + n.frame.minY * scale, width: n.frame.width * scale, height: n.frame.height * scale)
-            guard n.isControl || n.dragID != nil, min(r.width, r.height) > 1, area(r) < whole * 0.6, player.contains(CGPoint(x: r.midX, y: r.midY)) else { return }
+            guard n.takesPress, min(r.width, r.height) > 1, area(r) < whole * 0.6, player.contains(CGPoint(x: r.midX, y: r.midY)) else { return }
             // Whole, where it stands out of its row (Vinyl's shuffle).
             if let i = found.firstIndex(where: { $0.contains(CGPoint(x: r.midX, y: r.midY)) }) { return found[i] = found[i].union(r.intersection(player)) }
             found.append(r.intersection(player))

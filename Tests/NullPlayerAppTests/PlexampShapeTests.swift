@@ -609,8 +609,8 @@ final class PlexampShapeTests: XCTestCase {
         try XCTSkipIf(PlexampBufferPool.device == nil, "needs a GPU")
         let stage = PlexampSkinStage(skin: try skin("a", root: ["type": "box", "style": ["flex": 1, "padding": 100], "fill": "#204060", "children": [
             ["type": "box", "style": ["width": 90, "height": 60], "fill": "#ff8000"],
-            // A key that draws nothing: a click on it is still the player's.
-            ["type": "button", "action": "next", "style": ["width": 40, "height": 20, "marginTop": 50]],
+            // A key that draws nothing: a click on it is still the player's, where its transforms put it.
+            ["type": "button", "action": "next", "translateX": 60, "style": ["width": 40, "height": 20, "marginTop": 50]],
         ]]))
         let planes = try XCTUnwrap(stage.planes(window: size, pixelRatio: 2))
         let object = try XCTUnwrap(stage.lastScene?.root.children.first?.frame), scale = try XCTUnwrap(stage.layout?.scale)
@@ -630,7 +630,8 @@ final class PlexampShapeTests: XCTestCase {
         XCTAssertLessThan(halo[3], 255)
         for (c, wanted) in zip(halo, [0x20, 0x40, 0x60]) { XCTAssertEqual(Double(c) / Double(halo[3]) * 255, Double(wanted), accuracy: 4) }
         let key = try XCTUnwrap(stage.lastScene?.root.children.last?.frame).applying(CGAffineTransform(scaleX: scale, y: scale))
-        XCTAssertEqual(pixel(key.midX, key.midY), [0, 0, 0, 1])
+        XCTAssertEqual(pixel(key.midX + 60 * scale, key.midY), [0, 0, 0, 1])
+        XCTAssertEqual(pixel(key.midX, key.midY), [0, 0, 0, 0])
         for (x, y) in [(box.minX - 16, box.midY), (box.maxX + 16, box.midY), (box.midX, box.maxY + 16), (-20, box.midY)] { XCTAssertEqual(pixel(x, y), [0, 0, 0, 0], "\(x), \(y)") }
     }
 

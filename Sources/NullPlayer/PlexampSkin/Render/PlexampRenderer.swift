@@ -459,7 +459,7 @@ final class PlexampRenderer {
 
     /// `translateX`, `translateY`, `rotate` (turns) and `scale` about the node's centre, and the slide an
     /// `animate` node comes in by (`entrance` below 1). The 3D turn is `drawTurned`'s.
-    private func applyTransform(_ n: PlexampSceneNode, frame: CGRect, entrance: Double = 1, _ ctx: CGContext) {
+    func applyTransform(_ n: PlexampSceneNode, frame: CGRect, entrance: Double = 1, _ ctx: CGContext) {
         var tx = num(n, "translateX") ?? 0, ty = num(n, "translateY") ?? 0
         if entrance < 1, let from = PlexampMotionTiming.entrance(n.node)?.from {
             tx += Double(from.x) * (1 - entrance)

@@ -246,11 +246,14 @@ final class PlexampSkinStage {
             func walk(_ n: PlexampSceneNode) {
                 ctx.saveGState()
                 defer { ctx.restoreGState() }
+                // Where it is drawn, which is where a press finds it.
+                machine.externals["item"] = n.entry ?? .void
+                renderer.applyTransform(n, frame: n.frame, ctx)
                 if let box, box.node === n.node {
                     ctx.clip(to: box.frame)
                     ctx.translateBy(x: 0, y: -columnScroll)
                 }
-                if n.isControl || n.dragID != nil, n.frame.width * n.frame.height < scene.size.width * layout.metrics.layoutSize.height / 2 { ctx.fill(n.frame) }
+                if n.takesPress, n.frame.width * n.frame.height < scene.size.width * layout.metrics.layoutSize.height / 2 { ctx.fill(n.dragID == nil ? n.frame : n.dragReach) }
                 n.children.forEach(walk)
             }
             ctx.saveGState()

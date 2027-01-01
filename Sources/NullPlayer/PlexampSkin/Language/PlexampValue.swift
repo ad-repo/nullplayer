@@ -199,3 +199,8 @@ enum PlexampColor {
 extension Double {
     func clamped(_ lo: Double, _ hi: Double) -> Double { Swift.min(Swift.max(self, lo), hi) }
 }
+
+extension PlexampValue {
+    /// A two-point vector, as the drag and tap records give a point.
+    static func point(_ x: CGFloat, _ y: CGFloat) -> PlexampValue { .vector(SIMD4(Double(x), Double(y), 0, 0), 2) }
+}

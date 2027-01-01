@@ -31,9 +31,12 @@ extension PlexampSkinMainView {
         let n = h.node, p = h.local(viewPoint(event))
         pressedAt = viewPoint(event)
         pressedTime = ProcessInfo.processInfo.systemUptime
-        switch n.type {
-        case _ where h.isDrag:
+        if h.isDrag {
             holdNode(h, at: pressedAt ?? .zero)
+            drawFrame()
+            return
+        }
+        switch n.type {
         case "seek", "seekprint":
             gesture = .seek(h)
             host.scrubPosition = share(p, in: n)
@@ -68,7 +71,7 @@ extension PlexampSkinMainView {
             // A drag from a key sitting on a dial turns the dial, as a tap on it reaches the key (skins.md: keys can sit on a ring).
             // So does one from a queue row on a dial, in place of the row's swipe.
             guard let dial = h.dial, isDrag(to: v) else { break }
-            gesture = .dial(Hit(node: dial, skin: h.skin, local: h.local), last: v, isTurning: true)
+            gesture = .dial(Hit(node: dial.node, skin: h.skin, local: dial.local), last: v, isTurning: true)
         case .key(let h):
             // Held a moment and then dragged, a row moves; dragged right to left, a row still to play is swiped
             // out of the queue (skins.md § *A play queue*). A party's host swipes only.
@@ -167,7 +170,7 @@ extension PlexampSkinMainView {
             change { stage in
                 stage.machine.externals["item"] = n.entry ?? .void
                 // The key's middle wherever it was pressed (measured in Plexamp 5.1.0-beta.6).
-                stage.machine.runHandler("onTap", [.record(["node": stage.published(n), "pos": PlexampNodeDrag.point(n.frame.midX, n.frame.midY)])])
+                stage.machine.runHandler("onTap", [.record(["node": stage.published(n), "pos": .point(n.frame.midX, n.frame.midY)])])
             }
         }
         let written = n.type == "text" ? n.textAction : shown?.text("action", of: n) ?? ""
@@ -202,7 +205,7 @@ extension PlexampSkinMainView {
         let up = event.isDirectionInvertedFromDevice ? -event.scrollingDeltaY : event.scrollingDeltaY
         let step: Double = up > 0 ? 1 : up < 0 ? -1 : 0
         // Over a key on a dial too.
-        let under = hit(v), dial = under?.node.type == "dial" ? under?.node : under?.dial
+        let under = hit(v), dial = under?.node.type == "dial" ? under?.node : under?.dial?.node
         switch under?.node.type {
         case "volume":
             if step != 0 { host.setVolume(host.volume + step / 32) }
