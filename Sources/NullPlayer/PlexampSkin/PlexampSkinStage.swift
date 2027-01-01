@@ -246,9 +246,8 @@ final class PlexampSkinStage {
             func walk(_ n: PlexampSceneNode) {
                 ctx.saveGState()
                 defer { ctx.restoreGState() }
-                // Where it is drawn, which is where a press finds it but for a turned key's corners.
-                machine.externals["item"] = n.entry ?? .void
-                renderer.applyTransform(n, frame: n.frame, ctx)
+                // Where it was drawn, which is where a press finds it but for a turned key's corners.
+                if let move = n.drawnMove { ctx.concatenate(move.transform(about: n.frame, turned: true)) }
                 if let box, box.node === n.node {
                     ctx.clip(to: box.frame)
                     ctx.translateBy(x: 0, y: -columnScroll)
@@ -303,6 +302,7 @@ final class PlexampSkinStage {
                              queue: { surface(.queue) }) else { return false }
         }
         drawHostClose(scene, window: window, player.cg)
+        [scene, lastBelow].compactMap { $0 }.forEach(renderer.placeUndrawn)
         return true
     }
 

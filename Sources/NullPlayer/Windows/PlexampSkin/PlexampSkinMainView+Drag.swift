@@ -24,7 +24,7 @@ struct PlexampNodeDrag {
     }
 
     /// Points a second over the last moments; 0 for a pointer that has stopped.
-    private var velocity: PlexampValue {
+    var velocity: PlexampValue {
         guard let a = trail.first, let b = trail.last, b.time > a.time,
               ProcessInfo.processInfo.systemUptime - b.time < Self.trailTime else { return .point(0, 0) }
         return .point((b.at.x - a.at.x) / (b.time - a.time), (b.at.y - a.at.y) / (b.time - a.time))
@@ -42,6 +42,13 @@ struct PlexampNodeDrag {
     static func clearEnd(_ machine: PlexampMachine) {
         guard case .record(var r) = machine.inputs["drag"], r["ended"]?.truth == true else { return }
         r["ended"] = .bool(false)
+        machine.inputs["drag"] = .record(r)
+    }
+
+    /// A drag a shape change cancels is no longer held. Its release never comes, so `onRelease` does not run for it.
+    static func cancel(_ machine: PlexampMachine) {
+        guard case .record(var r) = machine.inputs["drag"] else { return }
+        (r["held"], r["id"], r["node"]) = (.bool(false), .int(0), .node(-1))
         machine.inputs["drag"] = .record(r)
     }
 }
@@ -81,6 +88,13 @@ extension PlexampSkinMainView {
         }
     }
 
+    /// A held drag's `velocity` falls to 0 once the pointer has stopped, though no drag event comes to say so.
+    func refreshHeldVelocity(_ stage: PlexampSkinStage) {
+        guard case .drag(let d) = gesture, case .record(var r) = stage.machine.inputs["drag"] else { return }
+        r["velocity"] = d.velocity
+        stage.machine.inputs["drag"] = .record(r)
+    }
+
     /// The place `dragSeek` names for the node held, shown as the position in the frame about to be drawn; below 0, the player's own.
     func showDragSeek(_ stage: PlexampSkinStage) {
         guard case .drag(let d) = gesture, d.isMoved, let share = Self.number("dragSeek", d, stage) else { return }
@@ -88,7 +102,7 @@ extension PlexampSkinMainView {
     }
 
     private static func number(_ key: String, _ d: PlexampNodeDrag, _ stage: PlexampSkinStage) -> Double? {
-        stage.machine.externals["item"] = d.hit.node.entry ?? .void
+        stage.renderer.bind(d.hit.node)
         return d.hit.node.node.number(key, machine: stage.machine)
     }
 }

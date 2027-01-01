@@ -19,7 +19,7 @@ final class PlexampDragTests: XCTestCase {
             ["type": "box", "children": inside, "style": ["position": "absolute", "left": x, "top": y, "width": w, "height": h]].merging(keys) { $1 }
         }
         func key(_ name: String) -> [String: Any] { ["as": name, "role": "button", "label": name] }
-        let keys = ["small", "moved", "big", "turned", "inTurned", "onDrag", "under"]
+        let keys = ["small", "moved", "big", "turned", "inTurned", "onDrag", "under", "shifted", "unseen"]
         let skin: [String: Any] = [
             "format": 0, "name": "Drags", "author": ["name": "NullPlayer"], "scale": false, "landscape": "root",
             "program": """
@@ -45,6 +45,12 @@ final class PlexampDragTests: XCTestCase {
                 box(300, 480, 200, 100, ["scale": 0.5], inside: [
                     ["type": "dial", "as": "dial", "label": "dial", "motion": "horizontal", "targets": "var:turn",
                      "style": ["position": "absolute", "left": 0, "top": 0, "width": 200, "height": 100]]]),
+                box(660, 500, 100, 40, key("shifted").merging(["translateX": "=self.w - 100"]) { $1 }),
+                box(20, 500, 60, 40, ["drag": true, "translateX": 200]),
+                box(400, 410, 200, 40, ["drag": 5, "dragSeek": "=self.w / 1000"]),
+                box(20, 560, 60, 40, key("unseen").merging(["opacity": 0, "translateX": 120]) { $1 }),
+                // Last drawn, so `self` is this 300-point box for every node drawn before it.
+                box(600, 560, 300, 30, [:]),
             ] as [Any]] as [String: Any],
         ]
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("drags-\(UUID().uuidString).json")
@@ -57,22 +63,24 @@ final class PlexampDragTests: XCTestCase {
 
     private func value(_ name: String) throws -> Double { try XCTUnwrap(view.skin).machine[name].number }
 
+    /// A mouse event at `p`, in the skin's points of the player as it is laid out now.
+    private func mouse(_ type: NSEvent.EventType, _ p: CGPoint) throws -> NSEvent {
+        let layout = try XCTUnwrap(view.shown).layout, s = layout.scale
+        let at = view.convert(NSPoint(x: layout.player.minX + p.x * s, y: layout.player.minY + p.y * s), to: nil)
+        return try XCTUnwrap(NSEvent.mouseEvent(with: type, location: at, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber,
+                                                context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+    }
+
     /// A press at the first point, twenty moves to the second if there is one, and the release, all in the skin's points.
     private func press(_ a: CGPoint, to b: CGPoint? = nil) throws {
-        let layout = try XCTUnwrap(view.shown).layout, s = layout.scale
-        func event(_ type: NSEvent.EventType, _ p: CGPoint) throws -> NSEvent {
-            let at = view.convert(NSPoint(x: layout.player.minX + p.x * s, y: layout.player.minY + p.y * s), to: nil)
-            return try XCTUnwrap(NSEvent.mouseEvent(with: type, location: at, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber,
-                                                    context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
-        }
-        view.mouseDown(with: try event(.leftMouseDown, a))
+        view.mouseDown(with: try mouse(.leftMouseDown, a))
         if let b {
             for k in 1...20 {
                 let t = CGFloat(k) / 20
-                view.mouseDragged(with: try event(.leftMouseDragged, CGPoint(x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t)))
+                view.mouseDragged(with: try mouse(.leftMouseDragged, CGPoint(x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t)))
             }
         }
-        view.mouseUp(with: try event(.leftMouseUp, b ?? a))
+        view.mouseUp(with: try mouse(.leftMouseUp, b ?? a))
         view.drawFrame(waiting: true)
         view.drawFrame(waiting: true)
     }
@@ -107,6 +115,68 @@ final class PlexampDragTests: XCTestCase {
         XCTAssertEqual([try value("onDragN"), try value("moves"), try value("released")], [1, 0, 0])
         try press(CGPoint(x: 670, y: 220))
         XCTAssertEqual([try value("underN"), try value("released")], [1, 0], "a key under a drag node has it too")
+    }
+
+    func testAKeyWithASelfExpressionIsPressedWhereItIsDrawn() throws {
+        // `translateX` is `=self.w - 100`: 0 on this 100-point key, where a 300-point box drawn after it would give 200.
+        try press(CGPoint(x: 700, y: 520))
+        XCTAssertEqual(try value("shiftedN"), 1)
+    }
+
+    func testAKeyTooFaintToDrawIsPressedWhereItWouldBe() throws {
+        try press(CGPoint(x: 170, y: 580))
+        XCTAssertEqual(try value("unseenN"), 1)
+    }
+
+    func testADragSeekReadsItsOwnWidth() throws {
+        // `dragSeek` is `=self.w / 1000`: 0.2 for this 200-point node, not the 0.3 of the box drawn after it.
+        view.mouseDown(with: try mouse(.leftMouseDown, CGPoint(x: 500, y: 430)))
+        view.mouseDragged(with: try mouse(.leftMouseDragged, CGPoint(x: 510, y: 430)))
+        view.drawFrame(waiting: true)
+        view.drawFrame(waiting: true)
+        XCTAssertEqual(try XCTUnwrap(view.host.scrubPosition), 0.2, accuracy: 0.001)
+        view.mouseUp(with: try mouse(.leftMouseUp, CGPoint(x: 510, y: 430)))
+    }
+
+    func testADraggableNodeIsOnAPieceWhereItIsDrawn() throws {
+        // The unpainted drag box is laid out at x 20 and drawn 200 points right: its piece must cover where it is drawn.
+        let shown = try XCTUnwrap(view.shown), layout = shown.layout, s = layout.scale
+        let point = CGPoint(x: layout.player.minX + 250 * s, y: layout.player.minY + 520 * s)
+        XCTAssertTrue(PlexampScatter.areas(of: shown).contains { $0.contains(point) })
+    }
+
+    func testAShapeChangeEndsAHeldDrag() throws {
+        view.mouseDown(with: try mouse(.leftMouseDown, CGPoint(x: 800, y: 130)))
+        view.mouseDragged(with: try mouse(.leftMouseDragged, CGPoint(x: 820, y: 130)))
+        view.drawFrame(waiting: true)
+        let up = try mouse(.leftMouseUp, CGPoint(x: 820, y: 130))
+        view.shape = .unboxed
+        view.drawFrame(waiting: true)
+        view.drawFrame(waiting: true)
+        guard case .record(let r) = try XCTUnwrap(view.skin).machine.inputs["drag"] else { return XCTFail("no drag record") }
+        XCTAssertEqual(r["held"]?.truth, false, "a drag the shape change cancels is no longer held")
+        view.mouseUp(with: up)
+        XCTAssertEqual(try value("released"), 0, "and its release never comes, so onRelease does not run")
+    }
+
+    func testAHeldDragStoppedHasNoVelocity() throws {
+        view.mouseDown(with: try mouse(.leftMouseDown, CGPoint(x: 800, y: 130)))
+        for k in 1...20 {
+            view.mouseDragged(with: try mouse(.leftMouseDragged, CGPoint(x: 800 + CGFloat(k), y: 130)))
+        }
+        view.drawFrame(waiting: true)
+        func velocityX() throws -> Double {
+            guard case .record(let r) = try XCTUnwrap(view.skin).machine.inputs["drag"], case .vector(let v, _)? = r["velocity"] else {
+                XCTFail("no drag velocity")
+                return -1
+            }
+            return v.x
+        }
+        XCTAssertGreaterThan(try velocityX(), 0, "a moving finger has a speed")
+        Thread.sleep(forTimeInterval: 0.15)
+        view.drawFrame(waiting: true)
+        XCTAssertEqual(try velocityX(), 0, "a finger held still, not yet let go, has none")
+        view.mouseUp(with: try mouse(.leftMouseUp, CGPoint(x: 820, y: 130)))
     }
 
     func testAScaledStripStepsInTheSkinsPoints() throws {
