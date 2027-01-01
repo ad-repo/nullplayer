@@ -74,6 +74,8 @@ final class PlexampSkinHost {
     /// Whether the skin reads how often its rows were played, and that by track.
     var readsPlays = false
     private var plays: [UUID: PlexampPlays] = [:]
+    /// When a track's plays couldn't be read, for the retry after `ratingRetry`.
+    private var playsUnread: [UUID: Date] = [:]
     /// The lists of the library the skin asks for.
     let library = PlexampSkinLibrary()
     /// The playing track's loudness along its length, for a shape made of it (`PlexampShapeMoment`).
@@ -322,9 +324,13 @@ final class PlexampSkinHost {
 
     /// What the queue plays from, where NullPlayer knows: a radio station or a playlist. Plexamp 5.1.0-beta.6 has no name for an album either.
     private var playingFrom: (title: String, kind: String) {
+        if let playlist = playingFromPlaylist { return (playlist.name, "playlist") }
         if engine.currentTrack?.isRadioOrigin == true { return (RadioManager.shared.currentStation?.name ?? "", "radio") }
-        return engine.queuePlaylist.map { ($0.name, "playlist") } ?? ("", "")
+        return ("", "")
     }
+
+    /// The playlist the queue was loaded from, where it has a page: not while a station plays.
+    private var playingFromPlaylist: QueuePlaylist? { engine.currentTrack?.isRadioOrigin == true ? nil : engine.queuePlaylist }
 
     /// The words, the pictures and the queue a frame draws.
     private func content(_ m: Moment) -> PlexampSkinContent {
@@ -342,7 +348,7 @@ final class PlexampSkinHost {
         content.current = engine.currentIndex >= 0 ? engine.currentIndex : nil
         content.cover = shownCover
         content.credits = library.artists
-        content.playingFromOpens = playingFrom.kind == "playlist"
+        content.playingFromOpens = playingFromPlaylist != nil
         let remaining = max(0, m.duration - m.position), from = playingFrom
         let rate = PlexampSkinTrackDetails.bitrate(m.bitrate), hz = PlexampSkinTrackDetails.sampleRate(m.sampleRate)
         content.fields = [
@@ -382,21 +388,29 @@ final class PlexampSkinHost {
         guard let track = m.track else { return }
         loadCover(track, online: true)
         let playing = engine.currentIndex
-        for t in m.loaded.sorted(by: { abs($0 - playing) < abs($1 - playing) }).map({ engine.playlist[$0] }) {
+        let near = m.loaded.sorted(by: { abs($0 - playing) < abs($1 - playing) }).map { engine.playlist[$0] }
+        for t in near {
             loadCover(t, online: false)
             loadRating(t)
-            if readsPlays { loadPlays(t) }
         }
+        if readsPlays { loadPlays(near) }
     }
 
-    /// The track's plays, read once while it is in the queue; 0 and never until then, and where they can't be read.
-    private func loadPlays(_ track: Track) {
-        guard plays[track.id] == nil else { return }
-        plays[track.id] = PlexampPlays()
+    /// The tracks' plays, each read once while it is in the queue, one after another; 0 and never until then, and again
+    /// a while after a read that couldn't be made (`ratingRetry`).
+    private func loadPlays(_ tracks: [Track]) {
+        let due = tracks.filter { plays[$0.id] == nil && Date().timeIntervalSince(playsUnread[$0.id] ?? .distantPast) >= Self.ratingRetry }
+        guard !due.isEmpty else { return }
+        for t in due { plays[t.id] = PlexampPlays() }
         Task { [weak self] in
-            guard let held = try? await PlexampPlays.read(track) else { return }
-            self?.plays[track.id] = held
-            self?.onContentChange?()
+            for track in due {
+                let held: PlexampPlays?
+                do { held = try await PlexampPlays.read(track) ?? PlexampPlays() } catch { held = nil }
+                guard let self else { return }
+                self.plays[track.id] = held
+                self.playsUnread[track.id] = held == nil ? Date() : nil
+                self.onContentChange?()
+            }
         }
     }
 
@@ -636,7 +650,7 @@ final class PlexampSkinHost {
         // Plexamp's own leaves the player for its main view, the library; NullPlayer's is a window beside the player.
         case .close: WindowManager.shared.toggleMediaLibrary()
         case .showPlayingFrom:
-            guard engine.currentTrack?.isRadioOrigin != true, let playlist = engine.queuePlaylist else { return false }
+            guard let playlist = playingFromPlaylist else { return false }
             WindowManager.shared.showInMediaLibrary(playlist)
         case .showCredit(let name):
             guard let track = engine.currentTrack else { return false }

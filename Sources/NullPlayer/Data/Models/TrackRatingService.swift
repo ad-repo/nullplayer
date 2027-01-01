@@ -24,7 +24,7 @@ final class TrackRatingService {
 
     /// Where a track's rating lives. Every read and write dispatches on this one answer, so a
     /// surface that asks "can this be rated?" can never disagree with what a write would do.
-    private enum Source {
+    enum Source {
         case plex(ratingKey: String)
         case subsonic(id: String)
         case jellyfin(id: String)
@@ -34,7 +34,7 @@ final class TrackRatingService {
 
     /// `nil` for a track with nowhere to keep a rating: a radio stream, a file outside every watch
     /// folder.
-    private static func source(of track: Track) -> Source? {
+    static func source(of track: Track) -> Source? {
         if let ratingKey = track.plexRatingKey { return .plex(ratingKey: ratingKey) }
         if let id = track.subsonicId { return .subsonic(id: id) }
         if let id = track.jellyfinId { return .jellyfin(id: id) }

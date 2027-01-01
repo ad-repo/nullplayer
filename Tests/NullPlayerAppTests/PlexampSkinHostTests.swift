@@ -200,6 +200,18 @@ final class PlexampSkinHostTests: XCTestCase {
         XCTAssertEqual(machine.inputs["rating"], .int(-1))
     }
 
+    /// Plays from a server that isn't connected throw, so they are read again later; a track with no source has none to read.
+    @MainActor func testPlaysAreUnreadFromAnUnconnectedServerAndNoneForANoSourceTrack() async throws {
+        let offline = Track(url: URL(string: "http://plexamp-test.invalid/offline.mp3")!, title: "offline", jellyfinId: "42", jellyfinServerId: "none")
+        do {
+            _ = try await PlexampPlays.read(offline)
+            XCTFail("an unconnected server's plays were read")
+        } catch {}
+        let radio = Track(url: URL(string: "http://plexamp-test.invalid/radio.mp3")!, title: "radio")
+        let none = try await PlexampPlays.read(radio)
+        XCTAssertNil(none)
+    }
+
     /// A bar's peak stays behind as the bar falls, then comes down after it.
     func testPeaksFallBehindTheirBars() async throws {
         let host = PlexampSkinHost(), machine = try PlexampSkinDefault.skin().machine
