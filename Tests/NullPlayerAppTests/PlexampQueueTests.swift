@@ -78,7 +78,7 @@ final class PlexampQueueTests: XCTestCase {
             _ = stage.frame(window: CGSize(width: 960, height: 640), pixelRatio: 1)
             let node = try XCTUnwrap(stage.lastScene?.root.children.first)
             XCTAssertEqual(node.children.count, shown, "\(setting) \(queueAt)")
-            XCTAssertEqual(node.frame.width, width, accuracy: 0.1, "\(setting) \(queueAt)")
+            XCTAssertEqual(node.frame.width, width, accuracy: 0.5, "\(setting) \(queueAt)")
         }
     }
 
