@@ -41,7 +41,7 @@ final class PlexampLimitsTests: XCTestCase {
             XCTAssertTrue("\($0)".contains("level \(ours + 2)") && "\($0)".contains("level \(ours)."), "\($0)")
         }
         XCTAssertThrowsError(try load(ours, program: broken)) { XCTAssertFalse("\($0)".contains("level"), "\($0)") }
-        XCTAssertEqual(try load(ours + 2, program: "void main() {}").fileProblems().count, 1)
+        XCTAssertEqual(PlexampPresentedSkin(skin: try load(ours + 2, program: "void main() {}")).problems.count, 1)
         XCTAssertEqual(try load(ours, program: "void main() {}").fileProblems(), [])
     }
 

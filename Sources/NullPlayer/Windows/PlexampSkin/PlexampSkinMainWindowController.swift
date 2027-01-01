@@ -22,7 +22,9 @@ final class PlexampSkinMainWindowController: NSWindowController, MainWindowProvi
     private lazy var content = PlexampWindowContent(skinView)
     let skinLoad = SkinLoadTask()
     /// The window was made as the app launched and has shown nothing yet.
-    private var isLaunchLoad = (NSApp?.delegate as? AppDelegate)?.isAppReady != true
+    private var isLaunchLoad: Bool
+    /// A load failure the user has not been told of yet (`tell(of:)`).
+    private var untold: (name: String, error: Error)?
     private(set) var loadedSkinURL: URL?
     /// The player's docking frame before the move or resize under way, which a resize carries docked windows from.
     private var lastDockingFrame: NSRect?
@@ -39,7 +41,8 @@ final class PlexampSkinMainWindowController: NSWindowController, MainWindowProvi
     private var keptTask: Task<Void, Never>?
     static let unskinnedSurfaceStyle = PlexampSkinPalette.neutral
 
-    init() {
+    init(isLaunchLoad: Bool = false) {
+        self.isLaunchLoad = isLaunchLoad
         PlexampSkinHost.registerDefaults()
         // One that takes keys without a title bar too, as a shape leaves it (`wearShape`).
         let window = PlexampSkinWindow(contentRect: NSRect(origin: .zero, size: Self.defaultSize), styleMask: Self.boxedStyle,
@@ -135,14 +138,24 @@ final class PlexampSkinMainWindowController: NSWindowController, MainWindowProvi
         }
         wearShape()
         if isAnother, let skin = presented?.skin { fitWindow(toPortraitOnly: skin.isPortraitOnly) }
-        if let error { tell(of: error) }
+        if let error { tell(of: error) } else { untold = nil }
         isLaunchLoad = false
     }
 
-    /// One sheet at a time: Skin Per Song can pick skin after skin that fails.
+    /// One sheet at a time, and the latest failure waits for its turn: Skin Per Song can pick skin after skin that fails.
     private func tell(of error: Error) {
-        guard !isLaunchLoad, let window, window.isVisible, window.attachedSheet == nil else { return }
-        Self.loadAlert(skinSelection.name ?? "The skin", error).beginSheetModal(for: window)
+        guard !isLaunchLoad else { return }
+        untold = (skinSelection.name ?? "The skin", error)
+        showUntold()
+    }
+
+    private func showUntold() {
+        guard let window, window.isVisible, window.attachedSheet == nil, let told = untold else { return }
+        untold = nil
+        Self.loadAlert(told.name, told.error).beginSheetModal(for: window) { [weak self] _ in
+            // The sheet is still attached as this is called.
+            DispatchQueue.main.async { self?.showUntold() }
+        }
     }
 
     private func wear(_ style: SkinnedSurfaceStyle) {
@@ -315,6 +328,9 @@ final class PlexampSkinMainWindowController: NSWindowController, MainWindowProvi
     }
 
     func windowDidExitFullScreen(_ notification: Notification) { wearShape() }
+
+    /// A failure that waited while the window was hidden is told once it is shown.
+    func windowDidBecomeKey(_ notification: Notification) { showUntold() }
 
     // MARK: - Skin settings (skins.md § `settings`)
 
