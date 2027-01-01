@@ -227,14 +227,8 @@ extension PlexampSkinMainView {
             if let star = PlexampRatingWidget.star(at: p, in: n.frame, scale: shown?.layout.scale ?? 1) { perform(.setRating(star * 2)) }
             return
         }
-        if n.node.properties["role"] as? String == "button" {
-            change { stage in
-                stage.machine.externals["item"] = n.entry ?? .void
-                // The key's middle wherever it was pressed (measured in Plexamp 5.1.0-beta.6).
-                stage.machine.runHandler("onTap", [.record(["node": stage.published(n), "pos": .point(n.frame.midX, n.frame.midY)])])
-            }
-        }
-        if let link = shown?.link(at: p, in: n) { return perform(n.links[link].field.action) }
+        runOnTap(n)
+        if let action = shown?.action(at: p, in: n) { return perform(action) }
         let written = n.type == "text" ? n.textAction : shown?.text("action", of: n) ?? ""
         // A tap on a line goes to it, and the list back to the music; so does a `play` key in one that isn't scrolled.
         if let lyric = n.lyric, written == "play" || written.isEmpty && n.isLyricRow {
@@ -248,6 +242,15 @@ extension PlexampSkinMainView {
         switch action {
         case .flip, .set, .cycle: change { _ = $0.machine.change(action) }
         default: perform(action, menuAt: viewPoint)
+        }
+    }
+
+    /// A key with `role: "button"` runs its `onTap`, with the key's middle wherever it was pressed (measured in Plexamp 5.1.0-beta.6).
+    func runOnTap(_ n: PlexampSceneNode) {
+        guard n.node.properties["role"] as? String == "button" else { return }
+        change { stage in
+            stage.machine.externals["item"] = n.entry ?? .void
+            stage.machine.runHandler("onTap", [.record(["node": stage.published(n), "pos": .point(n.frame.midX, n.frame.midY)])])
         }
     }
 

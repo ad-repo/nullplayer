@@ -125,6 +125,14 @@ final class PlexampSkinMainViewTests: XCTestCase {
         }
     }
 
+    /// The cursor a point wears over the skin is the node's own, as a drag's release restores it.
+    func testThePointerWearsTheCursorOfTheNodeUnderIt() throws {
+        let view = try view(program: "", keys: [key(["cursor": "pointer"])])
+        view.drawFrame(waiting: true)
+        XCTAssertTrue(view.pointerCursor(at: NSPoint(x: 20, y: 20)) === NSCursor.pointingHand)
+        XCTAssertTrue(view.pointerCursor(at: NSPoint(x: 180, y: 180)) === NSCursor.arrow)
+    }
+
     /// `opens` goes up each time the player comes into view in its window (shown, restored, uncovered), and follows the view
     /// to another window. A test process gets no occlusion change from the window server, so it is posted here.
     func testOpensCountsEachTimeThePlayerComesIntoItsWindow() throws {

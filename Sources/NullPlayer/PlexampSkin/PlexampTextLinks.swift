@@ -49,7 +49,16 @@ struct PlexampTextLink: Equatable {
                 length += c.utf16.count
             }
         }
-        return (String(words), links)
+        // Plexamp drops the spaces at both ends of a text; the marks kept them from the trim of the filled text, so the links move with them.
+        let scalars = Array(String(words).unicodeScalars), space = CharacterSet.whitespacesAndNewlines
+        let first = scalars.firstIndex { !space.contains($0) } ?? scalars.count
+        let last = scalars.lastIndex { !space.contains($0) }.map { $0 + 1 } ?? first
+        let lead = scalars[..<first].reduce(0) { $0 + $1.utf16.count }, kept = scalars[first..<last].reduce(0) { $0 + $1.utf16.count }
+        let trimmed = links.compactMap { link -> PlexampTextLink? in
+            let start = min(max(link.range.lowerBound - lead, 0), kept), end = min(max(link.range.upperBound - lead, 0), kept)
+            return start < end ? PlexampTextLink(field: link.field, range: start..<end) : nil
+        }
+        return (String(String.UnicodeScalarView(scalars[first..<last])), trimmed)
     }
 }
 

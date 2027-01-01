@@ -265,13 +265,19 @@ final class PlexampSkinMainView: NSView {
 
     override func mouseMoved(with event: NSEvent) {
         shapeControls.pointerIsOver(true)
-        lookAtShape(event)
+        let shapeCursor = lookAtShape(event)
         let v = viewPoint(event), under = hit(v), key = under.map { PlexampRenderer.key($0.node) }
         let link = under.flatMap { shown?.link(at: $0.local(v), in: $0.node) }
-        cursor(at: v, over: under, link: link).set()
+        if !shapeCursor { cursor(at: v, over: under, link: link).set() }
         guard key != hovered || link != hoveredLink else { return }
         (hovered, hoveredLink) = (key, link)
         drawFrame()
+    }
+
+    /// The cursor the skin gives a point over it, with no shape's cue (a drag's release wears it).
+    func pointerCursor(at v: NSPoint) -> NSCursor {
+        let under = hit(v)
+        return cursor(at: v, over: under, link: under.flatMap { shown?.link(at: $0.local(v), in: $0.node) })
     }
 
     /// The pointer's look at a view point: what the topmost node there asks for, else `under`'s own.
@@ -385,7 +391,7 @@ final class PlexampSkinMainView: NSView {
         for scene in [shown?.below, shown?.scene].compactMap({ $0 }) {
             scene.visit { n in
                 guard n.type == "repeat", (n.node.style["flexDirection"] as? String ?? "column") == "column" else { return }
-                for row in n.children where row.queueIndex != nil && row.node.style["position"] as? String != "absolute" { rows.insert(ObjectIdentifier(row)) }
+                for row in n.children where row.queueIndex != nil && !row.isOutOfReach && row.node.style["position"] as? String != "absolute" { rows.insert(ObjectIdentifier(row)) }
             }
         }
         return rows.isEmpty ? nil : hit(v, on: { rows.contains(ObjectIdentifier($0)) })

@@ -53,6 +53,8 @@ final class PlexampSceneNode {
     var textWords = ""
     /// The names in them that open a page; none in a repeat's item, whose words aren't the playing track's.
     var links: [PlexampTextLink] = []
+    /// Where each of `links` was drawn this frame (`PlexampRenderer.drawText`), for the pointer to hit: empty until it is drawn.
+    var drawnLinks: [(link: Int, rect: CGRect)] = []
     var textColor: UInt32 = 0xFFFF_FFFF
     var yoga: YGNodeRef?
     /// A `contain` node's children are laid out again inside the box it fits (`skins.md` § `contain`), and a held list of
