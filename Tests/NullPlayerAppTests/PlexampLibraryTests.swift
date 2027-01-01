@@ -18,7 +18,7 @@ final class PlexampLibraryTests: XCTestCase {
         // The song names a guest; its album's artist counts.
         let playing = Playing(album: "b", artist: "Cult feat. Guest")
         func titles(_ json: [String: Any]) async throws -> [String]? {
-            try await PlexampSkinLibrary.make(request(json), playing: playing, from: all)?.map(\.title)
+            try await PlexampSkinLibrary.make(request(json), playing: playing, picks: [], from: all)?.map(\.title)
         }
         let added = try await titles(["of": "albums", "sort": "added"])
         XCTAssertEqual(added, ["Other", "A", "B", "C"])
@@ -64,6 +64,9 @@ final class PlexampLibraryTests: XCTestCase {
         XCTAssertEqual(songs?.map(\.title), ["a1"])
         let plays = try await cult.songs()
         XCTAssertEqual(plays.map(\.title), ["a1", "b1", "b2"], "oldest album first")
+        let epoch = TrackVerb.currentPlayEpoch
+        XCTAssertTrue(PlexampSkinLibrary().perform("play", on: try XCTUnwrap(genres?.first), in: nil))
+        XCTAssertEqual(TrackVerb.currentPlayEpoch, epoch, "a genre only opens")
         let ofGenre = try await made(["of": "albums", "by": "picked"], picks: [XCTUnwrap(genres?.first)])
         XCTAssertEqual(ofGenre?.map(\.title), ["B"])
     }
@@ -127,7 +130,7 @@ final class PlexampLibraryTests: XCTestCase {
     func testPlayedSortsByWhenAndReadsAsDaysAndWords() async throws {
         let now = try XCTUnwrap(Calendar.current.date(from: DateComponents(year: 2027, month: 1, day: 1, hour: 2)))
         let all = [album("Never", "A", nil), album("Old", "A", nil, played: now - 48 * 86400), album("New", "A", nil, played: now - 3 * 3600)]
-        let sorted = try await PlexampSkinLibrary.make(request(["of": "albums", "sort": "played"]), playing: nil, from: all)
+        let sorted = try await PlexampSkinLibrary.make(request(["of": "albums", "sort": "played"]), playing: nil, picks: [], from: all)
         XCTAssertEqual(sorted?.map(\.title), ["New", "Old", "Never"])
         // As measured in Plexamp 5.1.0-beta.6: three hours ago was yesterday, by the calendar.
         func read(_ last: Date?) -> [String?] {
@@ -274,7 +277,7 @@ final class PlexampLibraryTests: XCTestCase {
 
     func testARandomListIsWholeUntilItIsCut() async throws {
         let all = (0..<201).map { album("Album \($0)", "Cult", nil) }
-        let made = try await PlexampSkinLibrary.make(request(["of": "albums", "sort": "random"]), playing: nil, from: all)
+        let made = try await PlexampSkinLibrary.make(request(["of": "albums", "sort": "random"]), playing: nil, picks: [], from: all)
         XCTAssertEqual(made?.count, 201, "a browsed random list is all of them; the app cuts one that isn't browsed at 200")
     }
 
@@ -329,5 +332,31 @@ final class PlexampLibraryTests: XCTestCase {
         library.sourceReadAt = .distantPast
         library.follow(nil, onChange: nil)
         XCTAssertNil(library.items["mine"], "what the other library held goes")
+    }
+
+    func testATrackListHoldsWhileItsSongsChangeWithinAGenre() throws {
+        let library = PlexampSkinLibrary()
+        library.requests = ["mine": try request(["of": "genres", "by": "track"])]
+        (library.source, library.sourceReadAt, library.asked) = (.local, Date(), ["mine"])
+        func playing(_ title: String) -> Track { Track(url: URL(fileURLWithPath: "/\(title).mp3"), title: title, artist: "Cult", album: "B", genre: "Rock") }
+        library.follow(playing("B1"), onChange: nil)
+        library.lists["mine"] = PlexampLibraryList(state: .ready, entries: [.init(title: "Rock")])
+        library.follow(playing("B2"), onChange: nil)
+        XCTAssertEqual(library.lists["mine"]?.state, .ready, "another song of the same genre makes the same list")
+    }
+
+    func testAChangedScreenMakesItsListsAgain() throws {
+        let library = PlexampSkinLibrary()
+        library.requests = ["mine": try request(["of": "albums"])]
+        library.screenRequests = ["page": try XCTUnwrap(PlexampScreenRequest(["seconds": 0.4]))]
+        library.lists["mine"] = PlexampLibraryList(state: .ready, entries: [album("A", "Cult", 1984).entry])
+        library.screenRequests = ["page": try XCTUnwrap(PlexampScreenRequest(["seconds": 0.8]))]
+        XCTAssertTrue(library.lists.isEmpty, "a skin whose screens differ starts its lists over")
+    }
+
+    func testOnlyTheKeysOfAPickedEntryAreTakenAsPicked() {
+        XCTAssertEqual(PlexampAction(key: "open:picked"), .picked("open"))
+        XCTAssertEqual(PlexampAction(key: "flip:picked"), .flip("picked"), "a variable named picked")
+        XCTAssertNil(PlexampAction(key: "lyric:picked"))
     }
 }

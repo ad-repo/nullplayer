@@ -32,7 +32,7 @@ enum PlexampAction: Equatable {
             let pair = parts[1].split(separator: "=", maxSplits: 1).map(String.init)
             switch parts[0] {
             case "show": self = .show(parts[1])
-            case _ where parts[1] == "picked": self = .picked(parts[0])
+            case _ where parts[1] == "picked" && ["play", "playNext", "addToQueue", "menu", "open"].contains(parts[0]): self = .picked(parts[0])
             case "flip": self = .flip(parts[1])
             case "rate":
                 guard let n = Int(parts[1]) else { return nil }

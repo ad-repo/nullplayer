@@ -107,6 +107,26 @@ final class PlexampLyricsTests: XCTestCase {
         XCTAssertEqual(try draw(stage).filter(\.isControl).count, 4, "only the lines within the list are its controls")
     }
 
+    func testALineOfAScreenThatIsAwayTakesNoPressEvenWhenItsListHoldsIt() throws {
+        let list = #"{ "type": "repeat", "of": "lyrics", "browse": true, "animate": false, "from": -1, "count": 3, "style": { "flex": 1 }, "item": { "type": "button", "style": { "height": 100 } } }"#
+        let json = #"{ "name": "l", "scale": { "fit": [400, 400] }, "screens": { "page": { "seconds": 0.4 } }, "root": { "type": "box", "style": { "flex": 1 }, "children": [{ "type": "box", "screen": "page", "style": { "flex": 1 }, "children": [\#(list)] }] } }"#
+        let skin = try PlexampSkin(package: PlexampSkinPackage(url: URL(fileURLWithPath: "/l.json"), name: "l", json: try XCTUnwrap(JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any])))
+        let stage = PlexampSkinStage(skin: skin, shaders: nil)
+        Self.show(try lyrics(Self.lines), at: 27, stage)
+        stage.machine.inputs["playing"] = .bool(true)
+        // One that is leaving is drawn, and dead; one that is away is left out.
+        var screen = PlexampScreen(isUp: true)
+        screen.move(1, over: 1)
+        screen.isUp = false
+        screen.move(0.2, over: 0.4)
+        stage.content.screens = ["page": screen]
+        _ = stage.frame(window: CGSize(width: 400, height: 400), pixelRatio: 1)
+        var buttons: [Bool] = []
+        try XCTUnwrap(stage.lastScene).visit { if $0.type == "button" { buttons.append($0.isControl) } }
+        XCTAssertFalse(buttons.isEmpty)
+        XCTAssertFalse(buttons.contains(true), "the screen that is away holds every press, the list's lines too")
+    }
+
     func testScrollsQueuedBeforeAPaintAddUp() throws {
         func moved(_ deltas: [CGFloat]) throws -> CGFloat {
             let list = #"{ "type": "repeat", "of": "lyrics", "browse": true, "animate": false, "from": -1, "count": 3, "style": { "flex": 1 }, \#(Self.row) }"#

@@ -26,7 +26,9 @@ final class PlexampSceneNode {
     /// The line or word of the lyrics it stands for; nil outside a lyrics repeat's item.
     var lyric: PlexampLyricEntry? { if case .lyric(let entry) = source { return entry } else { return nil } }
     /// A row of a held list that lies outside it, or a node under a screen: drawn, but a press there isn't its.
-    var isOutOfReach = false
+    /// Two flags, as the list's is set every frame and the screen's once: neither may overwrite the other.
+    var outOfList = false, outOfScreen = false
+    var isOutOfReach: Bool { outOfList || outOfScreen }
     /// Which entry it stands for, for what is kept of it from frame to frame: nil outside a repeat's item.
     var entryKey: Int? {
         switch source {
@@ -227,7 +229,7 @@ final class PlexampScene {
         let up = content.screens.first { $0.value.isUp }?.key
         func walk(_ n: PlexampSceneNode, _ on: String?) {
             let on = n.node.properties["screen"] as? String ?? on
-            if on != up { n.isOutOfReach = true }
+            if on != up { n.outOfScreen = true }
             n.children.forEach { walk($0, on) }
         }
         walk(root, nil)

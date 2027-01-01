@@ -30,7 +30,7 @@ final class PlexampSkinLibrary {
     var lastPicked: Item?
     /// The worn skin's screens, and how each stands.
     var screenRequests: [String: PlexampScreenRequest] = [:] {
-        didSet { if screenRequests != oldValue { (screens, picks, lastPicked, opensOn, opensHeld) = ([:], [], nil, nil, nil) } }
+        didSet { if screenRequests != oldValue { forgetLists(); (screens, opensOn, opensHeld) = ([:], nil, nil) } }
     }
     var screens: [String: PlexampScreen] = [:]
     /// The screen that is still to open on an entry, and whether its `opensWhen` held last.
@@ -73,7 +73,8 @@ final class PlexampSkinLibrary {
             for (name, held) in items { lists[name]?.current = Self.place(of: now, in: held) ?? -1 }
         }
         guard hasLibrary else { return }
-        for name in asked.union(upScreen.flatMap { screenRequests[$0]?.opens }.map { [$0] } ?? []) {
+        let opensList = upScreen.flatMap { screenRequests[$0]?.opens }
+        for name in asked.union(opensList.map { [$0] } ?? []) {
             guard let request = requests[name] else { continue }
             guard let of = key(request) else {
                 // Of a pick that isn't made: what it held stays as its page leaves.
@@ -110,7 +111,8 @@ final class PlexampSkinLibrary {
         func part(_ by: String) -> String? {
             switch by {
             case "picked": return request.of.lazy.compactMap { Self.pick(for: $0, in: self.picks.map(\.item)) }.first.map { "picked|" + $0.id }
-            case "track": return "\(by)|\(now.artist)|\(now.album)|\(now.song)"
+            // A song's genre is all the list holds of it, so another song of it is the same list.
+            case "track": return "\(by)|\(now.genre)"
             default: return "\(by)|\(now.artist)|\(now.album)"
             }
         }

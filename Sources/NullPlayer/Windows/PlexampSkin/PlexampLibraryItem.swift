@@ -16,18 +16,24 @@ extension PlexampSkinLibrary {
         /// Larger is later.
         let added: Double
         var genre: String?
-        /// What the play keys queue; an artist or a genre has the albums that are its own instead.
+        /// What the play keys queue; an artist has its albums instead, and a genre, which has them too, only opens.
         var playable = LibraryPlayable.tracks([])
         var members: [Item] = []
         /// A track that stands for it, which has its cover and its place in the browser; made with the album, off the main thread.
         let track: Track?
 
-        /// Its songs, an artist's album by album, oldest first; no more albums are asked for once there are `most`.
+        /// Its songs, an artist's album by album, oldest first.
         @MainActor
-        func songs(atMost most: Int = .max) async throws -> [Track] {
-            guard kind == .artist || kind == .tag else { return try await playable.tracks() }
-            var songs: [Track] = []
-            for album in PlexampSkinLibrary.sorted(members, by: "year") where songs.count < most { songs += try await album.playable.tracks() }
+        func songs() async throws -> [Track] {
+            guard kind == .artist else { return try await playable.tracks() }
+            return try await Self.songs(of: PlexampSkinLibrary.sorted(members, by: "year"), most: .max).compactMap(\.track)
+        }
+
+        /// The songs of albums, album by album in their order, as entries, until `most` are held: no more albums are asked for once there are.
+        @MainActor
+        static func songs(of albums: [Item], most: Int) async throws -> [Item] {
+            var songs: [Item] = []
+            for album in albums where songs.count < most { songs += try await album.playable.tracks().map { .song($0, year: album.year) } }
             return songs
         }
 
@@ -59,9 +65,10 @@ extension PlexampSkinLibrary {
     // MARK: - What a list holds
 
     /// The entries of a list: the first of its `by` with anything in it, each with the first of its `of`; nil for one that can't be had here.
-    static func make(_ request: PlexampListRequest, playing: Playing?, picks: [Item] = [], from all: [Item]) async throws -> [Item]? {
+    static func make(_ request: PlexampListRequest, playing: Playing?, picks: [Item], from all: [Item]) async throws -> [Item]? {
         let current = place(of: playing, in: all).map { all[$0] }
         if let similar = request.similar {
+            // ponytail: only albums like an album; similar artists aren't asked of Plex, so that list reads unavailable (PLEXAMP_TASKS P62).
             guard request.of.contains("albums"), similar == "album", let current, case .plexAlbum = current.playable,
                   let client = PlexManager.shared.serverClient else { return nil }
             let byID = Dictionary(all.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
@@ -104,9 +111,7 @@ extension PlexampSkinLibrary {
         case "genres": return groups(.tag, albums) { $0.genre ?? "" }
         case "tracks":
             guard !by.isEmpty else { return nil }
-            var songs: [Item] = []
-            for album in albums where songs.count < most { songs += try await album.playable.tracks().map { .song($0, year: album.year) } }
-            return songs
+            return try await Item.songs(of: albums, most: most)
         default: return nil
         }
     }
