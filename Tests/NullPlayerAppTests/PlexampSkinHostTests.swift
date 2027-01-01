@@ -204,6 +204,8 @@ final class PlexampSkinHostTests: XCTestCase {
     func testAPlayRecordedWithTheSkinOnCountsOneMore() async throws {
         let store = MediaLibraryStore.shared, dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        // Its initializer reopens the store, so it must run before the temporary database opens.
+        _ = MediaLibrary.shared
         store.close(); store.open(at: dir.appendingPathComponent("library.sqlite"))
         defer { store.close(); try? FileManager.default.removeItem(at: dir) }
         let tracks = ["a", "b"].map { Track(url: dir.appendingPathComponent("\($0).mp3"), title: $0) }

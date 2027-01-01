@@ -43,9 +43,6 @@ extension PlexampSkinStage {
             } else if skin.listsReadByProgram.contains(name) { asked.insert(name) }
         }
         askedLists = asked
-        // A list no scene shows as a shelf any more is a plain list again, so its shelf is read as the list's (`placeLibraryRows`).
-        let shown = Set(scenes.compactMap { $0 }.flatMap(\.shelves).compactMap(\.node.shelf))
-        for name in listViews.keys where !shown.contains(name) { listViews[name]?.dropShelf() }
         libraryRows = [:]
         for scene in scenes.compactMap({ $0 }) {
             libraryRows.merge(scene.libraryRows) { min($0.lowerBound, $1.lowerBound)..<max($0.upperBound, $1.upperBound) }
@@ -75,7 +72,8 @@ extension PlexampSkinStage {
             let pitch = list.children.count > 1 ? start(list.children[1].frame) - start(first.frame) : length(first.frame)
             guard pitch > 0 else { continue }
             var view = listViews[name] ?? PlexampListView()
-            if listViews[name]?.shelf != nil {
+            // Beside a shelf of the list in this scene; one a scene no longer shows is a plain list's, as its rows are measured.
+            if scene.shelves.contains(where: { $0.node.shelf == name }) {
                 view.measureRows(pitch: pitch, extent: length(list.frame))
             } else {
                 view.measure(pitch: pitch, extent: length(list.frame), count: content.lists[name]?.entries.count ?? 0)

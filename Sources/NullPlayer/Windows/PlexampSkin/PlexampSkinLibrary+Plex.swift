@@ -60,8 +60,8 @@ extension PlexampSkinLibrary {
         return artists.map { .group(.artist, $0.title, of: byArtist[$0.id] ?? [], id: "artist|\($0.id)") }
     }
 
-    /// The library's songs, `most` of them from `offset` on, in the order asked for, and how many it has.
-    static func plexSongs(sort: String?, offset: Int = 0, most: Int, from all: [Item]) async throws -> (songs: [Item], total: Int)? {
+    /// The library's songs, `most` of them from `offset` on, in the order asked for, how many it has, and how many rows were read.
+    static func plexSongs(sort: String?, offset: Int = 0, most: Int, from all: [Item]) async throws -> (songs: [Item], total: Int, rows: Int)? {
         guard let (client, library) = plex(all) else { return nil }
         let order = ["added": "addedAt:desc", "played": "lastViewedAt:desc", "title": "titleSort", "year": "year", "rating": "userRating:desc",
                      "plays": "viewCount:desc", "random": "random"][sort ?? "title"]
@@ -73,7 +73,7 @@ extension PlexampSkinLibrary {
                 item.sortTitle = song.titleSort
                 return item
             }
-        }, total)
+        }, total, tracks.count)
     }
 }
 
