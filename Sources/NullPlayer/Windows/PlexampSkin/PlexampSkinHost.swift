@@ -139,10 +139,6 @@ final class PlexampSkinHost {
         audio.wave.stop()
     }
 
-    /// `beside` (skins.md § Inputs): the listener's Side by side, which Plexamp's desktop window grants only
-    /// while it is at least as wide as it is tall (measured: `reference/harness.md` § *The oracle*).
-    nonisolated static func beside(wanted: Bool, window: CGSize) -> Bool { wanted && window.width >= window.height }
-
     /// What a frame's inputs and its content are both told of the music.
     private struct Moment {
         let track: Track?
@@ -288,7 +284,7 @@ final class PlexampSkinHost {
         machine.inputs["artId"] = .int(artID)
         machine.inputs["artCurrent"] = .bool(own != nil)
         machine.inputs["awake"] = .float(1)
-        machine.inputs["beside"] = .bool(Self.beside(wanted: UserDefaults.standard.bool(forKey: Self.besideKey), window: window))
+        machine.inputs["beside"] = .bool(UserDefaults.standard.bool(forKey: Self.besideKey))
         machine.inputs["hasBattery"] = .bool(false)
         machine.inputs["track"] = .record(["title": .string(track?.title ?? ""), "artist": .string(track?.artist ?? ""),
                               "album": .string(track?.album ?? ""), "addedBy": .string(""), "dj": .string(""),

@@ -135,10 +135,8 @@ final class PlexampSkinStage {
         guard skin.package.json["below"] != nil else { return .app }
         if let e = queueAtExpression { return PlexampQueuePlace(rawValue: e(machine).whole) ?? .below }
         if let word = skin.package.json["queueAt"] as? String { return PlexampBuiltins.namedConstant(word).flatMap { PlexampQueuePlace(rawValue: $0.whole) } ?? .below }
-        // With no `queueAt`, every skin follows the listener's Side by side: skins.md says only one written for
-        // engine level 18 or later does, but Plexamp 5.0.1 puts CD Player and probe skins with none of its
-        // markers beside too (the oracle, `reference/harness.md`).
-        return machine.inputs["beside"].truth ? .right : .below
+        // With no `queueAt` a skin follows the listener's Side by side, unless it is stamped for a level before there was one.
+        return machine.inputs["beside"].truth && (PlexampSkin.stampedLevel(skin.package.json) ?? 18) >= 18 ? .right : .below
     }
 
     /// The desktop's small round close button in the window's top right corner, for a skin showing no `close`
@@ -149,7 +147,10 @@ final class PlexampSkinStage {
         hostCloseRect = nil
         guard topInset > 0, hasHostClose else { return }
         var hasClose = false
-        scene.visit { if $0.type == "button", $0.node.properties["action"] as? String == "close" { hasClose = true } }
+        // The queue's column can have it too, as Readout's does.
+        for shown in [scene, layout?.column == nil ? nil : lastBelow] {
+            shown?.visit { if $0.type == "button", $0.node.properties["action"] as? String == "close" { hasClose = true } }
+        }
         guard !hasClose else { return }
         let c = CGPoint(x: window.width - 24, y: 24)
         hostCloseRect = CGRect(x: c.x - 14, y: c.y - 14, width: 28, height: 28)

@@ -35,19 +35,9 @@ struct PlexampWindowLayout {
             // Clear of the hinge and of the face's rounded edge.
             if queueAt.isBeside { column = player.offsetBy(dx: player.width, dy: 0).insetBy(dx: (player.width * 0.03).rounded(), dy: 0) }
         } else if queueAt.isBeside {
-            func width(_ playerScale: CGFloat) -> CGFloat {
-                Self.columnWidth(skin, window, playerScale: playerScale, wholeScale: CGFloat(whole.scale))
-            }
-            // The player's scale is its part's, and its part is what the column leaves: settle both.
-            // Each step swings back most of the last, so it is damped by half; a dozen settle it.
-            var s = CGFloat(whole.scale)
-            for _ in 0..<12 {
-                let part = CGSize(width: max(1, window.width - width(s)), height: window.height)
-                s = (s + CGFloat(PlexampSkinMetrics.compute(skin.json, window: part, zoom: zoom).scale)) / 2
-            }
-            let cw = width(s)
+            let scale = CGFloat(whole.scale), cw = Self.columnWidth(skin, window, scale: scale)
             // "A screen that would leave the player under 320 points beside it keeps the queue below."
-            if window.width - cw >= 320, (window.width - cw) / s >= 320 {
+            if (window.width - cw) / scale >= 320 {
                 let onRight = queueAt == .right
                 column = CGRect(x: onRight ? window.width - cw : 0, y: 0, width: cw, height: window.height)
                 player = CGRect(x: onRight ? 0 : cw, y: 0, width: window.width - cw, height: window.height)
@@ -59,18 +49,14 @@ struct PlexampWindowLayout {
         metrics = PlexampSkinMetrics.compute(skin.json, window: player.size, zoom: zoom)
     }
 
-    /// The column's width in window points, as Plexamp's desktop lays it out (measured with probe skins and
-    /// the nano at six sizes, `reference/harness.md` § *The oracle*): a share of the window, 38% by default
-    /// and never under 320 window points, or `queueWidth` points at the whole window's scale in a landscape
-    /// window and at the player's otherwise.
-    // ponytail: the points rule is fitted to the measurements; the spec says only "points".
-    private static func columnWidth(_ skin: PlexampSkin, _ window: CGSize, playerScale: CGFloat, wholeScale: CGFloat) -> CGFloat {
+    /// The column's width in window points, as Plexamp 5.1.0-beta.6 lays it out (ten probe skins at six sizes, `reference/harness.md`
+    /// § *Measured from the oracle*): the skin's own share of the window, its points at the whole window's scale, or else 38%
+    /// and at least 320 of those points.
+    private static func columnWidth(_ skin: PlexampSkin, _ window: CGSize, scale: CGFloat) -> CGFloat {
         switch skin.package.json["queueWidth"] {
-        case let n as NSNumber:
-            let wide = Double(window.width) >= Double(window.height) * skin.landscapeAt
-            return CGFloat(n.doubleValue) * (wide ? wholeScale : playerScale)
-        case let s as String where s.hasSuffix("%"): return max(320, window.width * CGFloat(Double(s.dropLast()) ?? 38) / 100)
-        default: return max(320, window.width * 0.38)
+        case let n as NSNumber: return CGFloat(n.doubleValue) * scale
+        case let s as String where s.hasSuffix("%"): return window.width * CGFloat(Double(s.dropLast()) ?? 38) / 100
+        default: return max(320 * scale, window.width * 0.38)
         }
     }
 }

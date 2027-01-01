@@ -248,13 +248,13 @@ Confirm it took: `CAPTURE skins=<n> …` (name skins after the folder to capture
 | Fact | Evidence |
 |---|---|
 | Plexamp opens in its Desktop window, 960x640; Compact is 336x608 (the phone layout, no full-screen player kept); Classic is its own mini player | Window menu, `winid` sizes |
-| The queue is beside the player only when the window is at least as wide as tall (and Side by side is on, its default) | `probe-beside/`: 700x900 and 800x900 below; 900x900, 1000x900, 700x600, 800x600 beside |
+| The queue is beside the player wherever that leaves the player 320 points, at the whole window's scale; a tall window too, since 5.1 (5.0.1 kept it below there) | `PlexampQueueTests.testTheColumnIsAsWideAsPlexampsInAnyWindow`: ten probes at six sizes in 5.1.0-beta.6. The window is never under 552 points wide |
 | Plexamp's theme is Dark whatever the Mac's appearance (`dark` true) | Delay and Rose dark on a Light Mac |
 | `{end}` shows the whole length until tapped | Wheel 5:27 at 1:31 |
 | Above the 600-point reference the desktop zoom cancels out; it shows below it | Delay at 640x900 identical at zoom 1 and 0.8 |
 | A skin that sets `belowLong` grows no further than its longer side over `belowLong`, whatever its shorter side allows | `scripts/probes/probeb.json` worn at 960x640, 1280x800, 700x600 and 640x900 (`probe-scale/`): 0.97, 1.21, 0.91, 1.36 |
-| A column given as a share is at least 320 window points; one given in points is at the whole window's scale in a landscape window (`landscapeAt`, or 1.3, inclusive) and at the player's otherwise | `probea` 320 pt at 700x600; `probeb` 460 and 613 pt landscape, 288 portrait; the nano 335 at 700x600 and 431 at 900x900 |
-| Every skin with a `below` and no `queueAt` follows Side by side, not only one with the spec's level-18 markers | CD Player and both probes beside at 960x640 |
+| A column given as a share is that share, with no least; one given in points is at the whole window's scale; with neither it is 38%, and at least 320 points at that scale | the same probes |
+| A skin with a `below` and no `queueAt` follows Side by side, unless it is stamped for a level below 18 (`published.requires`) | the same probes, stamped 17, 18 and not at all |
 | A skin with no `landscape` tree leaves a landscape window (from 1.3 wide) to Plexamp's own player | the probes, before `"landscape": "root"` |
 | The desktop window's top inset is 28 window points, under the traffic lights: a `safe` node is padded clear of it, and the column pads its top by it; the side and bottom insets are 0. The window gives the skin these 28 whatever height the system's title bar is (`PlexampSkinStage.desktopTopInset`; 32 on current macOS) | `scripts/probes/probec.json` at 960x640 and 640x900 |
 | A skin worn while paused: `time` and `dt` stay 0, `realTime` and `changed` count from 0 as it goes on | `scripts/probes/probeg.json` at 5.4 s: 0, 0, 5.4, 5.4. A probe's layout style may not read an input (Plexamp shows the error over the window and keeps the last skin), and its expressions can't call `float()`: move a box by `translateX` instead |

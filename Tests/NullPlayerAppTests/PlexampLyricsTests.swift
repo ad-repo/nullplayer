@@ -156,6 +156,8 @@ final class PlexampLyricsTests: XCTestCase {
             if c.redComponent > 0.6, c.blueComponent < 0.3 { red.append(x) } else if c.blueComponent > 0.6, c.redComponent < 0.3 { blue.append(x) }
         } }
         XCTAssertGreaterThan(try XCTUnwrap(red.min()), try XCTUnwrap(blue.max()) - 2, "sung from the right, what is still to come left of it")
+    }
+
     func testASpacedLineFieldLightsSungLikeTheTightOne() throws {
         for text in ["{line}", "{ line }"] {
             let node = ##"{ "type": "text", "text": "\##(text)", "sung": "#ff0000", "style": { "width": 300, "height": 60 } }"##

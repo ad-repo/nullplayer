@@ -38,7 +38,7 @@ final class PlexampFrameCostTests: XCTestCase {
             let stage = PlexampSkinStage(skin: skin, shaders: shaders)
             PlexampFixture.apply(to: stage)
             let m = stage.machine
-            // As the window grants it, for the size of each frame: the queue beside the player in a window at least as wide as tall.
+            // As the window grants it, for the size of each frame: the queue beside the player where there is room.
             func step(_ k: Int, _ window: CGSize) {
                 let t = 12 + Double(k) / 30
                 m.inputs["time"] = .float(t); m.inputs["realTime"] = .float(t)
@@ -46,7 +46,7 @@ final class PlexampFrameCostTests: XCTestCase {
                 m.inputs["position"] = .float(48 + Double(k) / 30)
                 m.inputs["progress"] = .float((48 + Double(k) / 30) / 214)
                 // A column takes the page's scroll away (`paint`), so a swipe is measured below the player, where the page moves.
-                m.inputs["beside"] = .bool(!scrolls && PlexampSkinHost.beside(wanted: true, window: window))
+                m.inputs["beside"] = .bool(!scrolls)
             }
             for k in 0..<3 { step(k, size(k)); draw(stage, size(k)) }
             // The best of three rounds: other work on the machine only ever adds time.

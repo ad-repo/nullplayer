@@ -110,9 +110,12 @@ final class PlexampSkin {
     /// The engine level this engine is written to (`plexamp-skin-guide`).
     static let engineLevel = 35
 
+    /// The level the skins site stamped a published skin for; nil for one being made.
+    static func stampedLevel(_ json: [String: Any]) -> Int? { ((json["published"] as? [String: Any])?["requires"] as? NSNumber)?.intValue }
+
     /// What a skin published for a later level says it needs; nil for one this engine should know, or that states no level.
     static func laterLevel(_ json: [String: Any]) -> String? {
-        guard let level = ((json["published"] as? [String: Any])?["requires"] as? NSNumber)?.intValue, level > engineLevel else { return nil }
+        guard let level = stampedLevel(json), level > engineLevel else { return nil }
         return "The skin may need Plexamp engine level \(level). NullPlayer supports level \(engineLevel)."
     }
 

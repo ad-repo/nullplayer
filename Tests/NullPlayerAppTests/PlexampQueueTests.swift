@@ -23,16 +23,29 @@ final class PlexampQueueTests: XCTestCase {
 
     private func index(_ n: PlexampSceneNode) -> Int { n.queueIndex ?? 0 }
 
-    /// Plexamp's desktop grants Side by side only in a window at least as wide as it is tall (the oracle:
-    /// 700x900 and 800x900 below, 900x900 and 700x600 beside).
-    func testATallWindowKeepsTheQueueBelowWhateverTheListenerWants() throws {
-        XCTAssertFalse(PlexampSkinHost.beside(wanted: true, window: CGSize(width: 700, height: 900)))
-        XCTAssertTrue(PlexampSkinHost.beside(wanted: true, window: CGSize(width: 900, height: 900)), "square is wide enough")
-        XCTAssertFalse(PlexampSkinHost.beside(wanted: false, window: CGSize(width: 1200, height: 600)))
-        let stage = try stage("ipod-nano-4th-generation.plexampskin", beside: PlexampSkinHost.beside(wanted: true, window: CGSize(width: 700, height: 900)))
-        _ = stage.frame(window: CGSize(width: 700, height: 900), pixelRatio: 1)
-        XCTAssertEqual(stage.layout?.queueAt, .below, "below")
-        XCTAssertNil(stage.layout?.column)
+    /// The column of ten probe skins at six window sizes, as Plexamp 5.1.0-beta.6 laid them out (0 for the queue below). Its
+    /// window is never under 552 points wide.
+    func testTheColumnIsAsWideAsPlexampsInAnyWindow() throws {
+        let sizes = [(552, 760), (640, 900), (700, 600), (800, 900), (960, 640), (1280, 800)]
+        func check(_ skin: [String: Any], _ widths: [Double], line: UInt = #line) throws {
+            let json: [String: Any] = skin.merging(["format": 0, "name": "c", "landscape": "root", "root": ["type": "box"], "below": ["type": "box"]]) { a, _ in a }
+            let stage = PlexampSkinStage(skin: try PlexampSkin(package: PlexampSkinPackage(url: URL(fileURLWithPath: "/c.json"), name: "c", json: json, root: nil)), shaders: nil)
+            stage.zoom = 0.8
+            stage.machine.inputs["beside"] = .bool(true)
+            for (size, width) in zip(sizes, widths) {
+                _ = stage.frame(window: CGSize(width: size.0, height: size.1), pixelRatio: 1)
+                XCTAssertEqual(Double(stage.layout?.column?.width ?? 0), width, accuracy: 1, "\(skin) at \(size)", line: line)
+            }
+        }
+        try check([:], [0, 0, 320, 0, 365, 486.5])
+        try check(["scale": false], [256, 256, 266, 304, 365, 486.5])
+        try check(["queueAt": "right", "queueWidth": "20%"], [110.4, 128, 140, 160, 192, 256])
+        try check(["queueWidth": "45%"], [248.4, 288, 315, 360, 432, 576])
+        try check(["queueWidth": 250], [230, 266.5, 250, 333.5, 266.5, 333.5])
+        try check(["scale": ["reference": 669]], [264, 306, 287, 382.5, 365, 486.5])
+        try check(["scale": ["reference": 400, "max": 2]], [0, 0, 0, 0, 0, 512])
+        try check(["published": ["requires": 17]], [0, 0, 0, 0, 0, 0])
+        try check(["published": ["requires": 18]], [0, 0, 320, 0, 365, 486.5])
     }
 
     /// The nano beside its queue in Plexamp's 960x640 desktop window (the oracle): the column 460 points,

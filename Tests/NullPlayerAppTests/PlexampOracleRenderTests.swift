@@ -41,7 +41,7 @@ final class PlexampOracleRenderTests: XCTestCase {
             var t = 0.0
             for (i, size) in sizes.enumerated() {
                 // As the host grants Side by side, window by window.
-                m.inputs["beside"] = .bool(PlexampSkinHost.beside(wanted: true, window: size))
+                m.inputs["beside"] = .bool(true)
                 while t < 5 + 2 * Double(i) - 1e-9 {
                     t += step
                     m.inputs["realTime"] = .float(base + t)
