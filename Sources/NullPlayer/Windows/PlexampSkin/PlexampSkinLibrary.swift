@@ -89,11 +89,13 @@ final class PlexampSkinLibrary {
 
     private var hasLibrary: Bool { source.map { $0 != .radio && $0 != .youtube } ?? false }
 
-    /// The Plex library or Subsonic music folder a source's albums come from, which the browser changes without the source.
+    /// The library or music folder a source's albums come from, which the browser changes without the source.
     private static func libraryID(of source: LibraryBrowserSource) -> String? {
         switch source {
         case .plex: return PlexManager.shared.currentLibrary?.id
         case .subsonic: return SubsonicManager.shared.currentMusicFolder?.id
+        case .jellyfin: return JellyfinManager.shared.currentMusicLibrary?.id
+        case .emby: return EmbyManager.shared.currentMusicLibrary?.id
         default: return nil
         }
     }
