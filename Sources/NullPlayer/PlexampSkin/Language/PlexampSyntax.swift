@@ -180,11 +180,12 @@ struct PlexampLexer {
         return c >= "0" && c <= "9"
     }
 
-    /// Whether a token ends a value, so a dot after it is member access (`relatedTracks.1`), not the start of a fraction.
+    /// Whether a token ends a value, so a dot after it is member access (`relatedTracks.1`), not the start of a fraction. A `)`
+    /// may end an `if` or `for` condition, so a dot after it starts a statement (`if (true) .5, x = 1.0;`).
     private static func endsValue(_ token: PlexampToken?) -> Bool {
         switch token {
-        case .identifier(let name)?: return name != "return"
-        case .symbol(let symbol)?: return symbol == ")" || symbol == "]"
+        case .identifier(let name)?: return name != "return" && name != "else"
+        case .symbol(let symbol)?: return symbol == "]"
         default: return false
         }
     }
