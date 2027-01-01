@@ -15,12 +15,14 @@ struct SoniqueSkinImporter: SkinFileCatalogue {
         folder = SkinInstallFolder("SoniqueSkins", at: directoryURL, fileManager: fileManager)
     }
 
-    /// Installs an `.sgf`, replacing one of the same name, and selects it.
+    /// Installs an `.sgf`, replacing one of the same name, and selects it unless the caller has
+    /// cancelled it, as a newer pick does: the install is kept, the selection is not written.
     @discardableResult
     func importSkin(from source: URL) async throws -> InstalledSkinFile {
         let installed = try await Task.detached(priority: .userInitiated) { [folder] in
             try await Self.install(source, into: folder) { _ = try SoniqueSkinLoader.load(contentsOf: $0) }
         }.value
+        try Task.checkCancellation()
         selection.select(installed.name)
         return installed
     }
