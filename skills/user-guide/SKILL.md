@@ -1054,6 +1054,7 @@ visual mode.
 - **Original/Original-Metal UI**: choose context menu -> **UI Size** -> **50%**, **90%**, **100%**, **105%**, **110%**, **115%**, **125%**, **135%**, **150%**, or **200%**
 - **Classic UI**: choose context menu -> **UI Size** or use the classic size control to enlarge
 - Scales all windows to the selected percentage. Below 100% with a Modern (`.wal`), Media Player, Audion, Sonique or AIMP skin, only the player and the skin's own windows shrink; NullPlayer's own windows (playlist, library, visualizations) stay at 100%, in the skin's frame or their own. A playlist, library or equalizer window that comes with the skin is the skin's, and shrinks
+- Kept through a change of skin, to one of another kind too. A step only AIMP skins offer changes to the nearest standard one (**25%** to **50%**) and stays there, and a **Custom (N%)** size gives way to the last step chosen
 - Persists across same-mode restarts; a saved session from a different UI mode starts at 100% with default window geometry
 - **Original/Original-Metal UI**: changes live instantly
 - **Classic UI**: changes live instantly (no restart)
