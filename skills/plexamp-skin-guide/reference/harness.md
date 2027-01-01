@@ -265,6 +265,7 @@ Confirm it took: `CAPTURE skins=<n> …` (name skins after the folder to capture
 | The chip, the colours and the numbers of `links`, and a sliding text that holds still under the pointer | `scripts/probes/links.json`, the pointer over each row. The pointer's own picture (`cursors.json`) can't be read: Plexamp doesn't change it for a synthetic move |
 | The pill behind a swiped row, and `"swiped": "none"` | `scripts/probes/swiped.json`, rows dragged 12 to 150 window points and back |
 | When each entry of a staggered list appears | `scripts/probes/stagger.json`, captured every 0.15 s from the moment it is worn |
+| A text's spaces at both ends are dropped, an empty field's too; those inside stay | `scripts/probes/spaces.json` |
 | `step` with and without a `lineHeight` and a `baselineGrid` | `scripts/probes/steps.json` |
 | A number a part's `with` gives as words (`"o2": "0.0"`) is the number, as an `opacity` | a red box at `"opacity": "0.0"` isn't drawn; Vice Neon's keys |
 | Plexamp paints nothing while its window is covered | a blank dark capture behind another app; `oracle_capture.sh` brings it to the front |

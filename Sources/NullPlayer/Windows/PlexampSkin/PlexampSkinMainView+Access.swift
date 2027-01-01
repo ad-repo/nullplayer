@@ -92,8 +92,8 @@ extension PlexampSkinMainView {
                         guard let self else { return }
                         // A press has no star under it: one more star, as a skin's one rating key does.
                         if rates { self.perform(.stepRating(.track)); return }
-                        // A text that is one name opens its page; what else its words do is the menu's.
-                        if n.links.count == 1 { self.perform(n.links[0].field.action); return }
+                        // A text that is a link from end to end has no plain words to press.
+                        if let link = n.links.first, link.range == 0..<n.textWords.utf16.count { self.perform(link.field.action); return }
                         self.activate(n, at: CGPoint(x: n.frame.midX, y: n.frame.midY), viewPoint: NSPoint(x: view.midX, y: view.maxY))
                     }
                 }

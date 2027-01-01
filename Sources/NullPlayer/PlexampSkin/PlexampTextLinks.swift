@@ -59,16 +59,18 @@ extension PlexampNode {
 }
 
 extension PlexampSceneNode {
-    /// Which of its links holds its words' character `i`, as a `glyphs` program counts them.
-    func link(ofCharacter i: Int) -> Int? {
-        guard !links.isEmpty else { return nil }
-        let at = textWords.unicodeScalars.prefix(i).reduce(0) { $0 + $1.utf16.count }
-        return links.firstIndex { $0.range.contains(at) }
+    /// Which of its links holds each of its words' characters, as a `glyphs` program counts them (by scalar), in one pass.
+    func linkOfCharacters() -> [Int?] {
+        guard !links.isEmpty else { return [] }
+        var at = 0
+        return textWords.unicodeScalars.map { scalar in
+            defer { at += scalar.utf16.count }
+            return links.firstIndex { $0.range.contains(at) }
+        }
     }
 
-    /// Gives a `glyphs` program its `link` and `linkHovered` for character `i`.
-    func readLink(_ i: Int, hovered: Int?, _ machine: PlexampMachine) {
-        let link = link(ofCharacter: i)
+    /// Gives a `glyphs` program its `link` and `linkHovered` for a character, with the link `linkOfCharacters` found for it.
+    func readLink(_ link: Int?, hovered: Int?, _ machine: PlexampMachine) {
         machine.externals["link"] = .int(link.map { Int(links[$0].field.rawValue) } ?? 0)
         machine.externals["linkHovered"] = .float(link != nil && link == hovered ? 1 : 0)
     }

@@ -361,14 +361,18 @@ final class PlexampScene {
         style.wrapsEvenly = node.properties["wrap"] as? String == "even"
         style.fallback = node.properties["fallback"] as? String
         scene.textStyle = style
+        // Plexamp drops the spaces at both ends, as an empty field leaves them (`scripts/probes/spaces.json`).
+        func filled(_ content: PlexampSkinContent) -> String {
+            node.renderText(content: content, entry: scene.entry, machine: machine, words: skin.words).trimmingCharacters(in: .whitespacesAndNewlines)
+        }
         let words: String
         if node.hasLinks, scene.entry == nil {
             var marked = content
             marked.fields = PlexampTextLink.marking(content.fields)
             // In the case it is shown in, which the links' places are counted in.
-            (words, scene.links) = PlexampTextLink.split(PlexampText.shown(node.renderText(content: marked, entry: nil, machine: machine, words: skin.words), style))
+            (words, scene.links) = PlexampTextLink.split(PlexampText.shown(filled(marked), style))
         } else {
-            words = node.renderText(content: content, entry: scene.entry, machine: machine, words: skin.words)
+            words = filled(content)
         }
         let color = node.color("color", machine: machine) ?? 0xFFFF_FFFF
         scene.textWords = words
