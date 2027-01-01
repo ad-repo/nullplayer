@@ -1,4 +1,5 @@
 import AppKit
+import simd
 import XCTest
 @testable import NullPlayer
 
@@ -91,6 +92,8 @@ final class PlexampNodeDrawingTests: XCTestCase {
         stage.machine.inputs["spectrum"] = .array([1, 1, 0, 1])
         image = try XCTUnwrap(stage.frame(window: window, pixelRatio: 1))
         XCTAssertEqual(try pixel(image, 5, 5)[0], 255, "a value changed")
+        stage.machine.inputs["spectrum"] = .array(Array(repeating: 1, count: 20_000))
+        XCTAssertNotNil(stage.frame(window: window, pixelRatio: 1), "an array too long for a texture draws nothing, rather than abort in Metal")
     }
 
     /// A cover drawn through a shader whose uniforms stand still follows the track's (#1311), in the window's live
@@ -145,6 +148,78 @@ final class PlexampNodeDrawingTests: XCTestCase {
             let image = try XCTUnwrap(stage.frame(window: CGSize(width: 60, height: 32), pixelRatio: 1))
             XCTAssertGreaterThan(try pixel(image, 15, 16)[0], 200, "the handle's left overhang, drawn with \(effect)")
         }
+    }
+
+    /// How many lines a text takes, each with its words, as Plexamp 5.1.0-beta.6 set the same ones at 30 points in a box
+    /// 150 wide (#1387: Vice Neon's unlit `88:88`, a word wider than its box, was broken over two lines).
+    func testATextBreaksWherePlexampBreaksIt() throws {
+        func lines(_ text: String, _ count: Any? = nil) throws -> [String] {
+            var node: [String: Any] = ["type": "text", "text": text, "size": 30]
+            node["lines"] = count
+            let stage = PlexampSkinStage(skin: try skin(["type": "box", "style": ["width": 150, "height": 170], "children": [node]]))
+            _ = stage.frame(window: CGSize(width: 150, height: 170), pixelRatio: 1)
+            var found: PlexampSceneNode?
+            try XCTUnwrap(stage.lastScene).visit { if $0.type == "text" { found = $0 } }
+            let n = try XCTUnwrap(found)
+            let layout = PlexampText.layout(n.textWords, n.textStyle, maxWidth: 150), whole = PlexampText.attributed(n.textWords, n.textStyle).string as NSString
+            return layout.lines.map { line in
+                let range = CTLineGetStringRange(line)
+                return whole.substring(with: NSRange(location: range.location, length: range.length)).trimmingCharacters(in: .whitespaces)
+            }
+        }
+        for text in ["88:88:88:88", "one two three four", "日本語日本語日本語日本"] {
+            XCTAssertEqual(try lines(text).count, 1, "one line unless it asks for more: \(text)")
+            XCTAssertEqual(try lines(text, 0).count, 1)
+        }
+        XCTAssertEqual(try lines("one two three four", "2").count, 1, "a count written as words isn't one")
+        XCTAssertEqual(try lines("one\ntwo", 2), ["one two"])
+        XCTAssertEqual(try lines("88:88:88:88", 3).count, 1, "a word is never broken")
+        XCTAssertEqual(try lines("A/B/C/D/E/F/G/H/I/J/K", 3).count, 1)
+        XCTAssertEqual(try lines("well-known semi-detached", 4).count, 2)
+        XCTAssertEqual(try lines("two Supercalifragilistic six", 4).count, 3, "a word too wide is cut on a line of its own")
+        XCTAssertEqual(try lines("one two three four five six seven", 9), ["one two", "three four", "five six", "seven"])
+        XCTAssertEqual(try lines("one two three four five six", 2).count, 2)
+        XCTAssertEqual(try lines("日本語日本語日本語日本", 3), ["日本語日本", "語日本語日", "本"])
+        // Beside the rarer ones too, never inside one; how many fit is the fallback font's.
+        let rare = try lines("𠀀𠀁𠀂𠀃𠀄𠀅𠀆", 3)
+        XCTAssertGreaterThan(rare.count, 1)
+        XCTAssertEqual(rare.joined(), "𠀀𠀁𠀂𠀃𠀄𠀅𠀆")
+    }
+
+    /// Vice Neon's keys take their glyphs' opacities from a part's words, `"o2": "0.0"`: read as no number, the glyph that
+    /// isn't shown was drawn over the one that is.
+    func testANumberWrittenAsWordsIsItsNumber() throws {
+        let stage = PlexampSkinStage(skin: try skin(["type": "box", "fill": "#ff0000", "opacity": "0.0", "style": ["width": 40, "height": 20]]))
+        XCTAssertEqual(try pixel(XCTUnwrap(stage.frame(window: window, pixelRatio: 1)), 20, 10)[0], 0)
+    }
+
+    /// It eases as that number too, from a 0 as well, which the words themselves compare equal to.
+    func testANumberWrittenAsWordsEases() {
+        for from in [PlexampValue.float(0), .string("0.0"), .void] {
+            let motion = PlexampMotion(), key = PlexampMotion.Key(node: ObjectIdentifier(motion), entry: 0, property: "opacity")
+            func at(_ now: Double, _ target: PlexampValue) -> Double {
+                motion.beginFrame(now: now)
+                return motion.ease(key, to: target, seconds: 1, curve: .linear).number
+            }
+            XCTAssertEqual(at(0, from), 0)
+            XCTAssertEqual(at(1, .string("1.0")), 0, "it starts where it was drawn")
+            XCTAssertEqual(at(1.25, .string("1.0")), 0.25, accuracy: 1e-9)
+            XCTAssertEqual(at(2, .string("1.0")), 1)
+        }
+        XCTAssertEqual(PlexampMotion.mix(.string("left"), .string("right"), 0.25), .string("left"))
+    }
+
+    /// Hard Bop's title lines are 6000 points wide and turned: at 3x the flat picture is past the 16,384 pixels a side
+    /// Metal stops the app at (#1388). It is drawn coarser instead, in its place.
+    func testATurnedNodeTooWideForAPictureIsDrawn() throws {
+        guard let shaders = PlexampShaderRuntime(live: false) else { throw XCTSkip("no Metal device") }
+        let stage = PlexampSkinStage(skin: try skin(["type": "box", "fill": "#ff0000", "rotateX": 0.001,
+                                                    "style": ["position": "absolute", "left": 20, "top": 6, "width": 6000, "height": 20]]), shaders: shaders)
+        let image = try XCTUnwrap(stage.frame(window: CGSize(width: 60, height: 32), pixelRatio: 3))
+        XCTAssertEqual(try pixel(image, 120, 48), [255, 0, 0])
+        XCTAssertEqual(try pixel(image, 30, 48)[0], 0, "left of it")
+        let huge = try XCTUnwrap(CGContext.premultipliedSRGB(width: 20_000, height: 2)?.makeImage())
+        XCTAssertNil(shaders.warp(huge, width: 10, height: 2, map: matrix_identity_float3x3), "refused, not a crash")
     }
 
     /// A seek bar's handle reaches past either end by its radius, so a press on its visible half is the bar's, and a

@@ -28,8 +28,8 @@ final class PlexampRenderSweepTests: XCTestCase {
             }
             return Double(black) / Double(all)
         }
-        // Black at the top themselves, but for what stands there: a set's dark room, and space.
-        let blackAlready: Set<String> = ["trinitron", "odyssey"]
+        // Black at the top themselves, but for what stands there: a set's dark room, space, and a night sky.
+        let blackAlready: Set<String> = ["trinitron", "odyssey", "vice-neon"]
         for url in try PlexampCorpus.skinURLs() where only?.contains(url.deletingPathExtension().lastPathComponent) ?? true {
             let name = url.deletingPathExtension().lastPathComponent
             if blackAlready.contains(name) { continue }

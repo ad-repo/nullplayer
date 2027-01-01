@@ -10,8 +10,8 @@ struct PlexampTextStyle: Hashable {
     var lineHeight: Double?
     var tracking: Double = 0
     var align = "left"
-    /// At most this many lines, the last cut with an ellipsis; 0 for no limit.
-    var lines = 0
+    /// At most this many lines, the last cut with an ellipsis.
+    var lines = 1
     var textCase: String?
 }
 
@@ -145,7 +145,7 @@ enum PlexampText {
     static func forget() { cacheLock.withLock { cache.removeAll() } }
 
     static func attributed(_ string: String, _ style: PlexampTextStyle) -> NSAttributedString {
-        var text = string
+        var text = string.replacingOccurrences(of: "\n", with: " ") // as Plexamp draws it
         if style.textCase == "upper" { text = text.uppercased() } else if style.textCase == "lower" { text = text.lowercased() }
         let font = PlexampFonts.font(style)
         var attributes: [NSAttributedString.Key: Any] = [
@@ -156,7 +156,30 @@ enum PlexampText {
         return NSAttributedString(string: text, attributes: attributes)
     }
 
-    /// Sets `string` into lines no wider than `maxWidth` (nil: as wide as it runs).
+    /// Whether a line may end before `i`, as Plexamp has it: after a space or beside a Chinese or Japanese character,
+    /// never inside a word, nor at its hyphen or slash.
+    // ponytail: Thai and Korean weren't tried in Plexamp; they break at their spaces.
+    private static func breaks(_ text: NSString, before i: Int) -> Bool {
+        func space(_ c: unichar) -> Bool { c == 0x20 || c == 0x09 || c == 0x3000 }
+        func wide(_ c: unichar) -> Bool { (0x2E80...0x9FFF).contains(c) || (0xF900...0xFAFF).contains(c) || (0xFF00...0xFFEF).contains(c)
+            || (0xD840...0xD8FF).contains(c) } // the first half of a rarer one
+        var before = text.character(at: i - 1)
+        let after = text.character(at: i)
+        if UTF16.isTrailSurrogate(after) { return false }
+        if UTF16.isTrailSurrogate(before), i > 1 { before = text.character(at: i - 2) }
+        return !space(after) && (space(before) || wide(before) || wide(after))
+    }
+
+    /// A line's length from `start`, as the count `proposed` moved to the nearest place a line may break: back within it, or
+    /// else on past it, so a word is never split.
+    static func lineEnd(_ text: NSString, from start: Int, proposed count: Int, length: Int) -> Int {
+        guard start + count < length, !breaks(text, before: start + count) else { return count }
+        return ((start + 1)..<(start + count)).last { breaks(text, before: $0) }.map { $0 - start }
+            ?? ((start + count)..<length).first { breaks(text, before: $0) }.map { $0 - start } ?? length - start
+    }
+
+    /// Sets `string` into lines no wider than `maxWidth` (nil: as wide as it runs). A word wider than that is cut with an
+    /// ellipsis on a line of its own, and the words after it go on below.
     static func layout(_ string: String, _ style: PlexampTextStyle, maxWidth: CGFloat?) -> PlexampTextLayout {
         let key = Key(string: string, style: style, width: maxWidth.map { PlexampValue.whole($0 * 4) } ?? -1)
         cacheLock.lock()
@@ -170,14 +193,17 @@ enum PlexampText {
         var lines: [CTLine] = []
         let length = attributed.length
         var start = 0
-        let limit = style.lines > 0 ? style.lines : Int.max
+        let text = attributed.string as NSString
+        let limit = max(style.lines, 1)
         while start < length, lines.count < limit {
             let width = maxWidth.map { Double(max($0, 1)) } ?? 1e7
             var count = CTTypesetterSuggestLineBreak(typesetter, start, width)
             if count <= 0 { count = length - start }
+            count = lineEnd(text, from: start, proposed: count, length: length)
             let isLast = lines.count == limit - 1 && start + count < length
             var line = CTTypesetterCreateLine(typesetter, CFRange(location: start, length: isLast ? length - start : count))
-            if isLast || (maxWidth != nil && CTLineGetTypographicBounds(line, nil, nil, nil) > width + 0.5) {
+            let run = CTLineGetTypographicBounds(line, nil, nil, nil) - CTLineGetTrailingWhitespaceWidth(line)
+            if isLast || (maxWidth != nil && run > width + 0.5) {
                 let ellipsis = CTLineCreateWithAttributedString(NSAttributedString(string: "…", attributes: attributed.attributes(at: max(0, length - 1), effectiveRange: nil)))
                 line = CTLineCreateTruncatedLine(line, width, .end, ellipsis) ?? line
             }

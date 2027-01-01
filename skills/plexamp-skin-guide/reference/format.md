@@ -51,6 +51,10 @@ demos carry none.
   `alloy` is `out color metal` (`#079de8`).
 - **A uniform's number can be written as words**: Blades 360's `"metal": "1"` is 1 (its keys are silver in the
   gallery's picture, and green when it reads as 0). A name the machine knows still binds that variable first.
+- **An array keeps numbers, its elements their declared type** (`PlexampCoercion.element`): read as a plain number, a
+  `color` array's colour draws white (Hard Bop, #1388).
+- **Metal stops the app at a texture past 16,384 pixels a side**, whatever its area. Every picture asks
+  `PlexampValue.picture`, and a node turned in 3D that would be larger is drawn flat at a lower density.
 - **`data` arrays reach a shader as a picture read by place**, no blending between values (`PlexampRenderer.arrays`,
   `PlexampShaderRuntime.Input.rows`); 9 of the 101 skins use it (an analyzer, a scope, a cover's colours as a mesh).
   `<name>Size` is filled for a skin's own `images` too.

@@ -31,6 +31,10 @@
 - **Dials in Plexamp skins turn the right way.** A strip, such as Contact's lens rings, follows a drag along it, where it went
   the wrong way or didn't move. A ring steps as finely as its skin asks, a click wheel turns from its keys too, and a dial that
   rates the track does.
+- **Hard Bop** (Plexamp skin) no longer crashes NullPlayer in full screen, and prints its covers and titles in the cover's
+  colours, where they came out nearly white (#1388).
+- **Text in Plexamp skins stays on its line.** A label too long for its place is cut with "…", as in Plexamp, where NullPlayer ran it
+  on below. Vice Neon's clock no longer has a stray digit under it, and its keys show their own symbols (#1387).
 - **Plexamp skins open in place.** A skin that keeps still as its window comes back, from the Dock, from hiding or from
   behind another window, now does, where it animated each time.
 - **NullPlayer's other windows follow Plexamp skins.** They take the colours a skin takes from the cover, as the skin does (#1369).

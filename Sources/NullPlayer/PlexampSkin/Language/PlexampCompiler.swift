@@ -226,8 +226,8 @@ struct PlexampCompiler {
             if case .name("queue", _) = base, scope.lookup("queue") == nil {
                 return { m, f in m.queueEntry(i(m, f).whole) }
             }
-            let b = try compile(base)
-            return { m, f in PlexampBuiltins.element(b(m, f), i(m, f).whole) }
+            let b = try compile(base), type = elementType(base)
+            return { m, f in PlexampCoercion.element(PlexampBuiltins.element(b(m, f), i(m, f).whole), of: type) }
         case .call(let callee, let args, let position):
             return try compileCall(callee, args, position)
         case .unary(let op, let operand, _):
@@ -295,6 +295,14 @@ struct PlexampCompiler {
         }
     }
 
+    /// What `base[i]` is: the type `base` was declared with. An input's array, a vector's component and the rest are floats.
+    private func elementType(_ base: PlexampExpr) -> String {
+        guard case .name(let name, _) = base else { return "float" }
+        var type = scope.lookup(name)?.type
+        if type == nil, case .global(let slot)? = machine.binding(for: name) { type = machine.globals[slot].type }
+        return type.map { ["color", "int", "bool"].contains($0) ? $0 : "float" } ?? "float"
+    }
+
     // MARK: - Assignment targets
 
     struct LValue {
@@ -327,8 +335,9 @@ struct PlexampCompiler {
             let b = try lvalue(base)
             let i = try compile(index)
             compiledCount += 32 // a store copies its array
-            return LValue(get: { m, f in PlexampBuiltins.element(b.get(m, f), i(m, f).whole) },
-                          set: { m, f, v in b.set(m, f, PlexampBuiltins.setElement(b.get(m, f), i(m, f).whole, v)) })
+            let type = elementType(base)
+            return LValue(get: { m, f in PlexampCoercion.element(PlexampBuiltins.element(b.get(m, f), i(m, f).whole), of: type) },
+                          set: { m, f, v in b.set(m, f, PlexampBuiltins.setElement(b.get(m, f), i(m, f).whole, PlexampCoercion.coerce(v, to: type))) })
         default:
             throw PlexampSyntaxError(message: "this can't be assigned to", position: e.position)
         }

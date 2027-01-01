@@ -228,8 +228,7 @@ final class PlexampScene {
         style.lineHeight = node.number("lineHeight", machine: machine)
         style.tracking = node.number("tracking", machine: machine) ?? 0
         style.align = (node.properties["align"] as? String) ?? "left"
-        style.lines = PlexampValue.whole(node.number("lines", machine: machine) ?? 0)
-        if node.properties["scroll"] is String { style.lines = 1 }
+        style.lines = node.lineLimit(machine: machine)
         style.textCase = node.properties["case"] as? String
         scene.textStyle = style
         let words = node.renderText(content: content, entry: scene.entry, machine: machine, words: skin.words)
