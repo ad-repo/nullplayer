@@ -92,7 +92,8 @@ struct AIMPSkinHostState: Sendable {
         case .clockFlash: return Double(Int(feedback.clock * 2) % 2)
         case .tracksStarted: return Double(player.tracksStarted)
         case .tracksFinished: return Double(player.tracksFinished)
-        // Negative, as AIMP counts it down: 5.40 writes it `-00:50` in a clock and through `%time` alike.
+        // Negative, as AIMP counts it down: 5.40 writes it `-00:50` in a clock and through `%time` alike, and skins
+        // tell it from the elapsed time by its sign (`max(value1,value2)`, Romantik-201 and a dozen decks).
         case .remaining: return Double(min(0, player.elapsedSeconds - player.durationSeconds))
         case .sleepTimer: return Double(player.sleepTimerSeconds)
         case .sleepTimerOn: return player.sleepTimerOn ? 1 : 0

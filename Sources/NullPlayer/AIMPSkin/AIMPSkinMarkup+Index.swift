@@ -320,11 +320,13 @@ extension AIMPSkinIndex {
         let panels = (root?.child("items")?.children("item") ?? []).map { AIMPSkinItem.Layout($0, parentIsRow: true) }
         sizing[""]?.locksHeight = panels.allSatisfy { $0.dock == .left || $0.dock == .right } && panels.contains(where: \.fixedHeight)
         // One item filling the deck and locking both sides holds the window: AIMP 5.40 moves CYBERWAVE and Nexus by
-        // their edges, never sizes them.
-        if let client = root.flatMap(soleClient).map({ AIMPSkinItem.Layout($0, parentIsRow: true) }), client.fixedWidth, client.fixedHeight {
-            sizing[""]?.locksWidth = true
-            sizing[""]?.locksHeight = true
-        }
+        // their edges, never sizes them. Kept with both locks, not nil as `sized` gives: a nil root sizing skips
+        // the window's fitting (`AIMPSkinWindowMeasure.fittedSize`).
+        let panelsLock = sizing[""]?.locksHeight ?? false
+        let client = root.flatMap(soleClient).map { AIMPSkinItem.Layout($0, parentIsRow: true) }
+        let holds = (client?.fixedWidth ?? false) && (client?.fixedHeight ?? false)
+        sizing[""]?.locksWidth = holds
+        sizing[""]?.locksHeight = panelsLock || holds
         for companion in companions {
             switch AIMPFormRole(companion.name) {
             case .miniPlayer: sizing[companion.name] = miniPlayer(companion.name)

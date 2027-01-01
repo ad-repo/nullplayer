@@ -1763,7 +1763,8 @@ backlog is a list of *open* work and says nothing about which numbers are spent.
   captures: six places `-00:50`; eight give up the hours for it (AimpPotPlayer, GOM Audio, BlackBoxMod: `-00:50`, a
   length `00:01:00`); five give up the minus (RealPlayer 10, Win-8Colors, MP3 Remix). `%time` writes `-00:50` (Ace of
   Hz, Electro, LX-tix, Sambakati). Acubens and Kantaris split it into single digits, which lose the sign. Inferred, not
-  seen: nine places (`-00:00:50`) and a text with no template (`-0:50`). The row:
+  seen: nine places (`-00:00:50`) and a text with no template (`-0:50`). The sign also feeds the decks that tell the two
+  times apart by it (`max(value1,value2)` is the time played in Romantik-201 and a dozen more). The row:
   207. **Remaining time has no minus sign** (seen fixing #1383, 2026-12-31). AIMP 5.40 writes a `TimeDisplay` bound to
       `prvPlayerState.TrackPositionRemaining` as `-00:50`, with the strip's minus frame (11); NullPlayer writes ` 00:50`.
       Seen in the 2026-12-11 pairing on Andro_AIO, Luminescence and Magmatic 2 (`AIMPOracle/pairs/2026-12-11-corpus`).
