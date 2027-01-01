@@ -19,6 +19,7 @@ Plexamp desktop is the fixed reference: a diff against its captures is a defect,
 |---|---|
 | the format, what the corpus uses, what was decoded | `reference/format.md` |
 | corpus, census, probe flags, frame cost, the oracle | `reference/harness.md` |
+| what the spec changed, the gaps against it, a new engine level | `plexamp-compatibility` |
 | shapes: a skin out of its box, planes, meshes, clicks through a clear window | `reference/shapes.md` |
 | engine: reaches no player and no window | `Sources/NullPlayer/PlexampSkin/` |
 | window, player inputs, pointer, accessibility | `Sources/NullPlayer/Windows/PlexampSkin/` |
