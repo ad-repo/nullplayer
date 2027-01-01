@@ -58,8 +58,8 @@ final class PlexampSkin {
         return made?.value(machine).truth ?? false
     }
     /// Whether any of its trees has a key that closes the player, showing or not.
-    lazy var hasCloseKey: Bool = [(false, true), (true, true), (false, false), (true, false)].contains { landscape, regular in
-        guard let tree = try? tree(PlexampTreeVariant(landscape: landscape, regular: regular)) else { return false }
+    lazy var hasCloseKey: Bool = (0..<8).contains { bits in
+        guard let tree = try? tree(PlexampTreeVariant(landscape: bits & 1 > 0, regular: bits & 2 > 0, wantsBeside: bits & 4 > 0)) else { return false }
         var found = false
         for root in [tree.root, tree.below].compactMap({ $0 }) { root.visit { if $0.properties["action"] as? String == "close" { found = true } } }
         return found

@@ -362,6 +362,7 @@ final class PlexampSkinStage {
         let size = layout.metrics.layoutSize
         var variant = variant(for: size)
         variant.beside = layout.column != nil
+        variant.wantsBeside = machine.inputs["beside"].truth
         machine.inputs["queueAt"] = .int(layout.queueAt.rawValue)
         machine.inputs["width"] = .float(Double(size.width))
         machine.inputs["height"] = .float(Double(size.height))

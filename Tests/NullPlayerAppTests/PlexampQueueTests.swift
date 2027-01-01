@@ -66,6 +66,22 @@ final class PlexampQueueTests: XCTestCase {
         XCTAssertFalse(try has(["below": box(key), "queueAt": "below"]))
     }
 
+    /// Crossbar keeps its queue below and still wears its `beside` caption in Plexamp: the word is the listener's setting,
+    /// `styleBeside` where the queue is.
+    func testBesideIsTheSettingAndStyleBesideThePlace() throws {
+        for (setting, queueAt, shown, width) in [(true, "below", 1, 10.0), (false, "right", 0, 20), (true, "right", 1, 20)] {
+            let mark: [String: Any] = ["type": "box", "when": "beside", "style": ["height": 5]]
+            let json: [String: Any] = ["format": 0, "name": "b", "landscape": "root", "queueAt": queueAt, "below": ["type": "box"],
+                                       "root": ["type": "box", "children": [["type": "box", "style": ["width": 10, "height": 5], "styleBeside": ["width": 20], "children": [mark]]]]]
+            let stage = PlexampSkinStage(skin: try PlexampSkin(package: PlexampSkinPackage(url: URL(fileURLWithPath: "/b.json"), name: "b", json: json, root: nil)), shaders: nil)
+            stage.machine.inputs["beside"] = .bool(setting)
+            _ = stage.frame(window: CGSize(width: 960, height: 640), pixelRatio: 1)
+            let node = try XCTUnwrap(stage.lastScene?.root.children.first)
+            XCTAssertEqual(node.children.count, shown, "\(setting) \(queueAt)")
+            XCTAssertEqual(node.frame.width, width, accuracy: 0.1, "\(setting) \(queueAt)")
+        }
+    }
+
     /// The nano beside its queue in Plexamp's 960x640 desktop window (the oracle): the column 460 points,
     /// the player drawn at 0.97 (its rows 53.4 points apart), `belowLong` capping its growth.
     func testTheNanoBesideItsQueueAsPlexampDrawsIt() throws {
