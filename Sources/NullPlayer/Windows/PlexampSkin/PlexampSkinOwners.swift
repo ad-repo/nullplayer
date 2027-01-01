@@ -44,6 +44,8 @@ final class PlexampSkinOwners {
     private var settled = false
     /// Counts the album or artist changes: a write answered after one is not shown.
     private var epoch = 0
+    /// Counts the ratings saved: a lookup begun before one may hold the rating from before it.
+    private var saves = 0
     /// The ratings the listener set and the server hasn't answered for, which are shown over the lookup's.
     private var pending: [PlexampRated: Pending] = [:]
     /// The last write, which the next one waits for: two quick presses reach the source in their order.
@@ -61,8 +63,9 @@ final class PlexampSkinOwners {
         settled = false
         track = now
         guard let now else { return }
-        Task { [weak self, find] in
-            guard let found = try? await find(now), let self, self.track?.id == now.id else { return }
+        Task { [weak self, find, saves] in
+            guard var found = try? await find(now), let self, self.track?.id == now.id else { return }
+            if self.saves != saves { for (owner, held) in self.found.rated { found.rated[owner]?.rating = held.rating } }
             self.found = found
             self.settled = true
             onChange?()
@@ -96,7 +99,10 @@ final class PlexampSkinOwners {
             var saved = true
             do { try await held.write(rating) } catch { saved = false }
             guard let self, self.epoch == epoch, var waiting = self.pending[owner] else { return }
-            if saved { self.found.rated[owner]?.rating = rating }
+            if saved {
+                self.found.rated[owner]?.rating = rating
+                self.saves += 1
+            }
             // The last write to answer decides what is shown: a failed one leaves the server's rating, the last one it confirmed.
             waiting.writes -= 1
             self.pending[owner] = waiting.writes == 0 ? nil : waiting
@@ -143,6 +149,7 @@ final class PlexampSkinOwners {
     }
 
     private static func plex(_ key: String) async throws -> Found {
+        let server = PlexManager.shared.currentServer?.id
         guard let client = PlexManager.shared.serverClient, let song = try await client.fetchTrackDetails(trackID: key) else { return Found() }
         let album = song.parentKey?.plexItemID, artist = song.grandparentKey?.plexItemID
         async let songs = { () async throws -> [PlexTrack] in
@@ -154,7 +161,6 @@ final class PlexampSkinOwners {
             return try await client.fetchAlbums(forArtist: artist)
         }()
         async let items = client.fetchTrackDetails(trackIDs: [album, artist].compactMap { $0 })
-        let server = PlexManager.shared.currentServer?.id
         var made = try await Found(facts: Facts(discs: songs.map(\.parentIndex), year: song.parentYear, duration: songs.reduce(0) { $0 + $1.durationInSeconds },
                                                 albums: albums.count))
         for item in try await items {
@@ -164,50 +170,53 @@ final class PlexampSkinOwners {
     }
 
     private static func subsonic(_ id: String) async throws -> Found {
+        let server = SubsonicManager.shared.currentServer?.id
         guard let client = SubsonicManager.shared.serverClient, let song = try await client.fetchSong(id: id) else { return Found() }
         var made = Found(), artistID = song.artistId
         if let id = song.albumId {
             let (album, songs) = try await client.fetchAlbum(id: id)
             made.facts = Facts(discs: songs.map(\.discNumber), year: album.year, duration: Double(album.duration))
-            made.rated[.album] = (write(stand(subsonic: id)), album.userRating.map { $0 * 2 })
+            made.rated[.album] = (write(stand(subsonic: id, server: server)), album.userRating.map { $0 * 2 })
             artistID = album.artistId ?? artistID
         }
         if let id = artistID {
             let (artist, albums) = try await client.fetchArtist(id: id)
             made.facts.albums = albums.count
-            made.rated[.artist] = (write(stand(subsonic: id)), artist.userRating.map { $0 * 2 })
+            made.rated[.artist] = (write(stand(subsonic: id, server: server)), artist.userRating.map { $0 * 2 })
         }
         return made
     }
 
     private static func jellyfin(_ id: String) async throws -> Found {
+        let server = JellyfinManager.shared.currentServer?.id
         guard let client = JellyfinManager.shared.serverClient, let song = try await client.fetchSong(id: id) else { return Found() }
         var made = Found(), artistID = song.artistId
         if let id = song.albumId {
             let (album, songs) = try await client.fetchAlbum(id: id)
             made.facts = Facts(discs: songs.map(\.discNumber), year: album.year, duration: songs.reduce(0) { $0 + Double($1.duration) })
             artistID = album.artistId ?? artistID
-            try await made.read(.album, of: stand(jellyfin: id))
+            try await made.read(.album, of: stand(jellyfin: id, server: server))
         }
         if let id = artistID {
             made.facts.albums = try await client.fetchAlbums(forArtistID: id).count
-            try await made.read(.artist, of: stand(jellyfin: id))
+            try await made.read(.artist, of: stand(jellyfin: id, server: server))
         }
         return made
     }
 
     private static func emby(_ id: String) async throws -> Found {
+        let server = EmbyManager.shared.currentServer?.id
         guard let client = EmbyManager.shared.serverClient, let song = try await client.fetchSong(id: id) else { return Found() }
         var made = Found(), artistID = song.artistId
         if let id = song.albumId {
             let (album, songs) = try await client.fetchAlbum(id: id)
             made.facts = Facts(discs: songs.map(\.discNumber), year: album.year, duration: songs.reduce(0) { $0 + Double($1.duration) })
             artistID = album.artistId ?? artistID
-            try await made.read(.album, of: stand(emby: id))
+            try await made.read(.album, of: stand(emby: id, server: server))
         }
         if let id = artistID {
             made.facts.albums = try await client.fetchAlbums(forArtistID: id).count
-            try await made.read(.artist, of: stand(emby: id))
+            try await made.read(.artist, of: stand(emby: id, server: server))
         }
         return made
     }
@@ -221,8 +230,10 @@ final class PlexampSkinOwners {
         }
     }
 
-    private static func stand(plex: String? = nil, server: String? = nil, subsonic: String? = nil, jellyfin: String? = nil, emby: String? = nil) -> Track {
-        Track(url: URL(string: "nullplayer-owner:")!, title: "", plexRatingKey: plex, plexServerId: server, subsonicId: subsonic, jellyfinId: jellyfin, embyId: emby)
+    /// An item of `server`, which every kind carries: `isReachable` asks only about the kind whose id is given.
+    nonisolated static func stand(plex: String? = nil, subsonic: String? = nil, jellyfin: String? = nil, emby: String? = nil, server: String?) -> Track {
+        Track(url: URL(string: "nullplayer-owner:")!, title: "", plexRatingKey: plex, plexServerId: server, subsonicId: subsonic, subsonicServerId: server,
+              jellyfinId: jellyfin, jellyfinServerId: server, embyId: emby, embyServerId: server)
     }
 }
 

@@ -142,11 +142,35 @@ final class PlexampSkinRatingTests: XCTestCase {
     /// A rating key goes only to the server its item came from: one queued before a server switch is refused, not sent on.
     @MainActor
     func testAWriteForAnotherServersItemIsRefused() async throws {
-        let item = Track(url: URL(string: "nullplayer-owner:")!, title: "", plexRatingKey: "42", plexServerId: "another")
-        do {
-            try await PlexampSkinOwners.write(item)(8)
-            XCTFail("sent to a server the item didn't come from")
-        } catch {}
+        typealias O = PlexampSkinOwners
+        for item in [O.stand(plex: "42", server: "another"), O.stand(subsonic: "42", server: "another"), O.stand(jellyfin: "42", server: "another"), O.stand(emby: "42", server: "another")] {
+            XCTAssertFalse(O.isReachable(item))
+            do {
+                try await O.write(item)(8)
+                XCTFail("sent to a server the item didn't come from")
+            } catch {}
+        }
+    }
+
+    /// The next song's lookup read the rating before the save, and lands after it.
+    @MainActor
+    func testALookupThatLandsAfterASaveKeepsTheRatingSaved() async throws {
+        let owners = PlexampSkinOwners()
+        owners.isRead = true
+        let first = Track(url: URL(fileURLWithPath: "/1.mp3"), title: "1", artist: "A", album: "B")
+        let second = Track(url: URL(fileURLWithPath: "/2.mp3"), title: "2", artist: "A", album: "B")
+        owners.find = { track in
+            if track.title == "2" { try await Task.sleep(nanoseconds: 300_000_000) }
+            return .init(rated: [.album: ({ _ in try await Task.sleep(nanoseconds: 50_000_000) }, 6)])
+        }
+        let landed = expectation(description: "first found")
+        owners.follow(first, onChange: { landed.fulfill() })
+        await fulfillment(of: [landed], timeout: 5)
+        XCTAssertTrue(owners.rate(.album, { _ in 8 }))
+        let again = expectation(description: "second found")
+        owners.follow(second, onChange: { again.fulfill() })
+        await fulfillment(of: [again], timeout: 5)
+        XCTAssertEqual(shownAlbumRating(owners), 8, "the save landed first; the lookup's 6 is older")
     }
 
     /// A skin reads the playing album or artist where its text says so, spaced or given by a part's `with`.
