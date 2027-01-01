@@ -136,7 +136,7 @@ final class PlexampSkinMainView: NSView {
             host.library.screenRequests = skin?.screens ?? [:]
             host.library.readsRecommendations = skin?.readsRecommendations ?? false
             host.readsPlays = skin?.readsPlays ?? false
-            (host.readsArtistPicture, host.library.readsArtistPicture) = (skin?.readsArtistPicture ?? false, skin?.readsArtistPicture ?? false)
+            host.library.readsArtistPicture = skin?.readsArtistPicture ?? false
             host.owners.isRead = skin?.readsOwners ?? false
             turns.changed()
             lastKept = stage?.machine.kept ?? [:]

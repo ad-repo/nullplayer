@@ -27,13 +27,14 @@ extension PlexampSkinLibrary {
         let track: Track?
         /// And one that has its artist's picture (`artist(_:thumb:server:)`), where that is known.
         var artistTrack: Track?
-        /// The track whose cover is its picture: an artist's is their own, or else one of their albums'.
+        /// The track whose cover is its picture, as `image: item` shows it in every skin: an artist's is their own, or else one of their albums'.
         var picture: Track? { kind == .artist ? artistTrack ?? track : track }
 
         /// A track that stands for an artist, so their picture loads and is kept as covers are.
         static func artist(_ name: String?, thumb: String?, server: String?) -> Track? {
             guard let thumb, let url = URL(string: "nullplayer-artist:") else { return nil }
-            // A rating key, whichever it is, has the picture asked of Plex (`serverArtworkURL`), the one source that says an artist's.
+            // Plex's picture is asked by the thumb (`serverArtworkURL`), which needs a rating key to be Plex's: the thumb stands in for
+            // one, as no song's is known here. The URL is a stand-in that is never played, as an album's is (`standIn`).
             return Track(url: url, title: name ?? "", plexRatingKey: thumb, plexServerId: server, artworkThumb: thumb)
         }
 

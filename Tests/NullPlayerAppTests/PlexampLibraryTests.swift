@@ -308,6 +308,25 @@ final class PlexampLibraryTests: XCTestCase {
         XCTAssertEqual(content.lists["mine"]?.entries.count, 0)
     }
 
+    /// An artist's entry shows their own picture, whatever else the skin reads, and an album's cover where none is known.
+    func testAnArtistsEntryShowsTheirOwnPicture() throws {
+        func loaded(thumb: String?) throws -> [Track] {
+            let library = PlexampSkinLibrary()
+            library.requests = ["mine": try request(["of": "artists"])]
+            (library.source, library.sourceReadAt, library.asked) = (.local, Date(), ["mine"])
+            var artist = Item.group(.artist, "Cult", of: [album("B", "Cult", 1987)])
+            artist.artistTrack = Item.artist("Cult", thumb: thumb, server: "s")
+            library.items["mine"] = [artist]
+            library.lists["mine"] = PlexampLibraryList(state: .ready, entries: [.init(title: "Cult")], current: 0)
+            library.drawn = ["mine": 0..<1]
+            var content = PlexampSkinContent()
+            library.show(&content) { _ in nil }
+            return library.inView
+        }
+        XCTAssertEqual(try loaded(thumb: nil).map(\.title), ["B"])
+        XCTAssertEqual(try loaded(thumb: "/library/metadata/9/thumb").map(\.artworkThumb), ["/library/metadata/9/thumb"])
+    }
+
     func testTheWindowIsToldWhatIsDrawnAndWhatIsBrowsed() throws {
         let list = #"{ "type": "repeat", "of": "lists.all", "count": 10, "item": { "type": "box", "style": { "height": 10 } } }"#
         let plain = try stage(list, albums: 500)

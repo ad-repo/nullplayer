@@ -73,10 +73,10 @@ final class PlexampSkinHost {
     let owners = PlexampSkinOwners()
     /// Whether the skin reads how often its rows were played, and that by track.
     var readsPlays = false
-    /// Whether the worn skin shows an artist's picture (`PlexampSkin.readsArtistPicture`).
-    var readsArtistPicture = false
+    /// The playing artist's picture-track, and its picture held as the cover is (`setArtist`).
     private var artist: Track?
-    private var artistCover: CGImage?, shownArtist: CGImage?
+    private var artistCover: CGImage?
+    private var shownArtist: CGImage?
     private var artistArtID = 0
     private var plays: [UUID: PlexampPlays] = [:]
     /// When a track's plays are to be read again.
@@ -307,7 +307,7 @@ final class PlexampSkinHost {
         if own != nil || missing, own !== shownCover { shownCover = own; artID += 1; onCover?() }
         machine.inputs["artId"] = .int(artID)
         machine.inputs["artCurrent"] = .bool(own != nil)
-        setArtist(machine, track)
+        setArtist(machine, track, coverCurrent: own != nil)
         machine.inputs["awake"] = .float(1)
         machine.inputs["beside"] = .bool(UserDefaults.standard.bool(forKey: Self.besideKey))
         machine.inputs["hasBattery"] = .bool(false)
@@ -456,15 +456,22 @@ final class PlexampSkinHost {
     }
 
     /// The playing artist's picture, held as the cover is: the last one until theirs has come, or is known not to.
-    private func setArtist(_ machine: PlexampMachine, _ track: Track?) {
-        artist = readsArtistPicture ? PlexampSkinLibrary.Item.artist(track?.artist, thumb: details.current.artistThumb, server: track?.plexServerId) : nil
+    /// `coverCurrent`: whether the cover is the playing track's own, which an artist without a picture shows instead.
+    private func setArtist(_ machine: PlexampMachine, _ track: Track?, coverCurrent: Bool) {
+        let thumb = library.readsArtistPicture ? details.current.artistThumb : nil, server = track?.plexServerId
+        // Rebuilt only when the thumb or the server changes: this runs every frame.
+        if artist?.artworkThumb != thumb || artist?.plexServerId != server {
+            artist = PlexampSkinLibrary.Item.artist(track?.artist, thumb: thumb, server: server)
+        }
         let own = artist.flatMap { covers[Self.coverKey($0)]?.image }
-        let missing = artist.map { failedCovers[Self.coverKey($0)] != nil } ?? (!readsArtistPicture || track == nil || details.isRead)
+        // Only Plex names an artist's picture, so for any other source's track there is none to wait for.
+        let missing = artist.map { failedCovers[Self.coverKey($0)] != nil }
+            ?? (!library.readsArtistPicture || track?.plexRatingKey == nil || details.isRead)
         if own != nil || missing { artistCover = own }
         let shown = artistCover ?? shownCover
         if shown !== shownArtist { shownArtist = shown; artistArtID += 1 }
         machine.inputs["artistArtId"] = .int(artistArtID)
-        machine.inputs["artistArtCurrent"] = .bool(own != nil || missing && machine.inputs["artCurrent"].truth)
+        machine.inputs["artistArtCurrent"] = .bool(own != nil || missing && coverCurrent)
         if let artist { loadCover(artist, online: false) }
     }
 
