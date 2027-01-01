@@ -425,7 +425,10 @@ enum AIMPSkinLoader {
                     ? try AIMPSkinImage(bitmap: payload, name: entry.name, layout: layouts[stem] ?? .init(), budget: budget, source: source)
                     : try AIMPSkinImage(payload, name: entry.name, budget: budget, source: source)
                 // AIMP 2's are cut into frames as its form is read: their frames are checked then.
-                if !generation.isAIMP2 { try Self.checkFrames(of: image, name: entry.name) }
+                if !generation.isAIMP2, let finding = Self.oversized(image, name: entry.name) {
+                    documents.record(finding)
+                    continue
+                }
                 guard image.width * image.height <= AIMPSkinPolicy.decodedPixels else {
                     throw AIMPSkinFinding(.pixelBudgetExceeded,
                                           "\(entry.name) alone has \(image.width * image.height) pixels, more than \(AIMPSkinPolicy.decodedPixels).")
@@ -450,8 +453,14 @@ enum AIMPSkinLoader {
         case .aimp2(let ini):
             let (index, companions, cut) = try AIMPSkinAIMP2(documents: documents, ini: ini, images: images, strings: strings)
                 .read(dialect: dialect)
-            for (name, image) in cut.sorted(by: { $0.key < $1.key }) { try Self.checkFrames(of: image, name: name) }
             images = cut
+            // Left out after `read`, which already laid the form out from the picture: its controls keep
+            // the picture's name, and a lookup of it finds nothing, as for a picture never loaded.
+            for (name, image) in cut.sorted(by: { $0.key < $1.key }) {
+                guard let finding = Self.oversized(image, name: name) else { continue }
+                documents.record(finding)
+                images[name] = nil
+            }
             return (companions, [:], index)
         case .aimp3(let ini):
             let (index, companions) = try AIMPSkinAIMP3.read(documents, ini: ini, images: images, strings: strings, dialect: dialect)
@@ -476,12 +485,12 @@ enum AIMPSkinLoader {
         return skin
     }
 
-    /// AM0006: each of `image`'s frames at most `imageSide` each way.
-    private static func checkFrames(of image: AIMPSkinImage, name: String) throws {
+    /// AM0006, when `image`'s frames pass `imageSide` either way: the picture is left out and the skin
+    /// loads, as AIMP opens JD_Vifaru with a 1×85,536 px one.
+    private static func oversized(_ image: AIMPSkinImage, name: String) -> AIMPSkinFinding? {
         let frame = image.frameSize
-        guard frame.width <= CGFloat(AIMPSkinPolicy.imageSide), frame.height <= CGFloat(AIMPSkinPolicy.imageSide) else {
-            throw AIMPSkinFinding(.imageTooLarge, "\(name) has \(Int(frame.width))×\(Int(frame.height)) frames.")
-        }
+        guard max(frame.width, frame.height) > CGFloat(AIMPSkinPolicy.imageSide) else { return nil }
+        return AIMPSkinFinding(.imageTooLarge, "\(name) has \(Int(frame.width))×\(Int(frame.height)) frames: left out.")
     }
 
     /// A skin's XML forms and `Schema.xml`: the windows beside the main form, the resources, and the

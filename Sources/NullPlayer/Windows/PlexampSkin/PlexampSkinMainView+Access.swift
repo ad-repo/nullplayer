@@ -66,7 +66,11 @@ extension PlexampSkinMainView {
                     element.step = { [weak self] up in
                         guard let self else { return }
                         // A dial turns a step as a click of the scroll wheel over it does.
-                        if dial { self.turnDial(n, by: up ? 1 : -1); self.drawFrame(); return }
+                        if dial {
+                            self.change { [host = self.host] in host.turnDial(PlexampDial(n.node), by: up ? 1 : -1, $0.machine, previews: false) }
+                            self.drawFrame()
+                            return
+                        }
                         if volume { self.host.setVolume(self.host.volume + (up ? 1 : -1) / 16) } else {
                             let engine = WindowManager.shared.audioEngine
                             let length = engine.currentTrack?.duration ?? 0

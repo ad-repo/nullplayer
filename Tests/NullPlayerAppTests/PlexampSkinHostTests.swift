@@ -300,6 +300,20 @@ final class PlexampSkinHostTests: XCTestCase {
         XCTAssertEqual(version(), 2)
     }
 
+    /// `opens` goes up as the player comes into view, once each time.
+    func testOpensCountsTheTimesThePlayerComesIntoView() {
+        let host = PlexampSkinHost()
+        host.noteVisibility(false)
+        XCTAssertEqual(host.opens, 0, "not in view yet")
+        host.noteVisibility(true)
+        host.noteVisibility(true)
+        XCTAssertEqual(host.opens, 1, "still in view")
+        host.noteVisibility(false)
+        XCTAssertEqual(host.opens, 1, "out of view")
+        host.noteVisibility(true)
+        XCTAssertEqual(host.opens, 2)
+    }
+
     /// In the window, the row under the pointer is the track it shows, deep in a long playlist: a tap plays it, a
     /// held row dragged down moves it and a swipe takes it out.
     func testARowOfALongPlaylistActsOnItsOwnTrack() throws {

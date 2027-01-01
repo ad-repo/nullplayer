@@ -28,6 +28,11 @@
 - **Spectrum Analyzer:** the vis_classic mode moves with the music again. In 1.2.0 it showed its background and no bars (#1363).
 - **Plexamp skins:** swiping to the queue is smooth on heavy skins, where Bleeding Edge drew about 4 frames a second, and pulling
   the player down no longer shows a black bar above it (#1369).
+- **Dials in Plexamp skins turn the right way.** A strip, such as Contact's lens rings, follows a drag along it, where it went
+  the wrong way or didn't move. A ring steps as finely as its skin asks, a click wheel turns from its keys too, and a dial that
+  rates the track does.
+- **Plexamp skins open in place.** A skin that keeps still as its window comes back, from the Dock, from hiding or from
+  behind another window, now does, where it animated each time.
 - **NullPlayer's other windows follow Plexamp skins.** They take the colours a skin takes from the cover, as the skin does (#1369).
 - **Plexamp skins remember what you switch with their buttons.** In many skins, buttons that change the skin itself, such
   as one that shows the cover in place of the plots or picks a colour scheme, now stay as you left them after a restart
@@ -44,6 +49,15 @@
   - iTunes10 and 35 other skins open with room for about ten tracks. They opened too short to show one (#1377).
   - M5's Mini Player keeps its height, and shows the title once however wide it is (#1384).
   - LP's window no longer offers to grow taller, which only added empty space. It still gets wider, as in AIMP (#1382).
+- **AIMP skins:**
+  - Clocks stay inside their frames. Clocks in Luminescence, Kvadro, Magmatic 2 and Andro AIO ran off to the right of theirs (#1383).
+  - Luminescence's playlist panel is filled in; it had a see-through square (#1383).
+  - J.R ThunderStorm's right edge is whole. It had two gaps beside the playlist (#1380).
+  - JD_Vifaru opens. One oversized picture kept the whole skin from loading (#1381).
+  - The playing title is no longer written over other text in skins that ask for none there, such as Pandemic AIO
+    Simple's header (#1385).
+  - Text on a menu button opens the button's menu: Open, Edit, Options, View and Help in J.R Black on Black, and the
+    equalizer presets in many others. A click on the text moved the window, or opened Finder on View (#1379).
 - **AIMP skins:** labels and pages stay in their places (#1352):
   - A label too long for its box ends in "..." as it does in AIMP. It ran over what was beside it, such as the
     last frequencies of Groover's equalizer.

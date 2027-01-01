@@ -96,6 +96,17 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     unshipped Semibold face draws the system face at semibold weight, checked on FUi against the
     pairing, and a shipped Semibold file draws as before.
 
+207. **Remaining time has no minus sign** (seen fixing #1383, 2026-12-31). AIMP 5.40 writes a `TimeDisplay` bound to
+    `prvPlayerState.TrackPositionRemaining` as `-00:50`, with the strip's minus frame (11); NullPlayer writes ` 00:50`.
+    Seen in the 2026-12-11 pairing on Andro_AIO, Luminescence and Magmatic 2 (`AIMPOracle/pairs/2026-12-11-corpus`).
+    `AIMPSkinPainter.drawTime` already picks frame 11 for a `-` but never writes one. Not checked: a display with no
+    place to spare for it (`Digits` 5), and the same pin in a text. **Done when** the three clocks match their captures.
+208. **Fixed words bound to the playing track are blank while nothing plays** (seen fixing #1379, 2026-12-31). J.R Black
+    on Black's side list ("OPTIONS", "Main Menu", "Settings") is `TextDisplay`s with a `Template` of `@Lng:75;` and the
+    like and a `FileInfo` binding. Idle, NullPlayer leaves only their icons; AIMP 5.40 shows the words, playing or not.
+    J.R ThunderStorm's list is made the same way. Not checked: what AIMP shows idle for a template that mixes words
+    and `%` fields. **Done when** the list reads the same idle and playing on the live app.
+
 ## P2 — users see it: a few skins, or a less common action
 
 159. **The Effects mode covers the artwork a skin draws over its visualization display** (CodeRabbit on
@@ -352,13 +363,6 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     Element 3.0 v2.1 `Main_Cover`; CyberLink PowerPlayer `TOOLS`; Fraus `Splash`; metro_color_desktop `SettingsFrame`; MMD3_Rainbow `EqualizerFrame`, `ColorThemesFrame`. **Done when** two of
     them are dragged by their edges on each page in AIMP 5.40 and NullPlayer does the same.
 
-118. **A centred picture whose spans and margins both go unused** (PR #1011 review, 2026-12-13). A
-    12×60 picture, fill centred, 5-px margins top and bottom, spans at rows 20 and 40, in a 30×150
-    panel (a synthetic skin, `scripts/aimp_test_skin.py`): AIMP 5.40 draws it 12×150 at the panel's
-    left edge, stretched whole down it (every band about 2.5×) and its own width across. NullPlayer
-    centres it 12×60; stretching it whole (30×150) or keeping the nine-slice (bands of 5 rows) would
-    be wrong too. **Done when** more shapes (fill stretch and tile, wider rects, columns twins) fix
-    the rule, and NullPlayer draws it.
 18. **`laNone` measure vs layout** (CodeRabbit, fork review #6, C36): the measure stacks `laNone`
     items where the layout overlays them (`AIMPSkinAlignment`). Aligning the measure changes the
     natural and minimum size of every skin using `laNone`, so it needs a corpus render sweep first.

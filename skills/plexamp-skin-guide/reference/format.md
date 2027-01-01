@@ -16,8 +16,8 @@ documents leave to be decoded.
 | The bundled skins | https://caldera.homes/music/skins/docs/demos/index.json | the corpus, `harness.md` |
 
 Read the spec, not the engine: never decompile or run Plexamp's or the site's engine
-(`docs/plexamp/phase-0-decision-record.md`). Re-fetch the copies when `changes.md` moves past the
-target level (35).
+(`docs/plexamp/phase-0-decision-record.md`). The target is level 35. What the spec has added
+since, and the refresh of the local copies, is `plexamp-compatibility`'s.
 
 ## Containers
 
@@ -89,6 +89,11 @@ demos carry none.
   until 2026-12-30 they showed black. `testAPulledSkinLeavesNoBlackBar` pulls the corpus.
 - **`"aspectRatio": "art"` sizes a box without `contain` too** (Lucid's, Bleeding Edge's, Stretch's), by the
   cover's shape, or the artist picture's for an `image: "artist"` node; square until one is known.
+- **A dial** (`PlexampDial`, measured in 5.1.0-beta.6): `detent` along a strip is in the skin's points, not the window's; a value
+  moves by whole steps from where the drag began, and `dialTurn` by parts of one, one count for every dial, going on past `min`
+  and `max`. The few points that make a press a drag turn nothing. A drag from a key on a dial turns the dial.
+- **`opens` counts a covered window coming back into view too**, beside hidden and minimized ones, and not another app
+  coming to the front (measured in 5.1.0-beta.6; `PlexampSkinHost.noteVisibility`).
 - **`similarTracks`, `relatedTracks`, `discoverTracks`** (the Related tab's lists) are inputs a skin reads as
   `relatedTracks.length`; NullPlayer has no recommendations, so each is empty and its repeat draws nothing.
 
@@ -126,6 +131,6 @@ the CPU and moves the frame by the grid, bilinearly, in an engine shader written
 `blur` is a Gaussian of that many points' standard deviation over the node and its children, padded
 three deviations, by Metal Performance Shaders on the shader runtime; `backdropBlur` blurs the drawing under the node
 (its edges repeated) and draws it inside its shape. A turned node (`rotateX`/`rotateY`) is warped on the GPU too.
-`persist` on a feedback node and `settle` are read as nothing, and rightly: skins.md defines `persist` for
-`particles` only (each particle's `carry` kept across frames) and has no `settle` key, so Plexamp ignores both as
-unknown keys (checked 2026-12-25 against the spec; the six corpus skins carrying them score as Plexamp draws them).
+`persist` on a feedback node is read as nothing, and rightly: skins.md defines it for `particles` only (each particle's
+`carry` kept across frames). `settle` is read as nothing too, but the spec has it: `settle: 3` holds a feedback node's
+last frame once 3 s have passed since anything it reads last changed (P59).

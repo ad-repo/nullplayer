@@ -39,7 +39,7 @@ extension PlexampSkinMainView {
             gesture = .volume(h)
             host.setVolume(share(p, in: n))
         case "dial":
-            gesture = .dial(h, lastAngle: Self.angle(p, n), turned: 0)
+            gesture = .dial(h, last: p, isTurning: false)
         default:
             gesture = .key(h)
         }
@@ -57,18 +57,17 @@ extension PlexampSkinMainView {
             host.scrubPosition = share(h.local(v), in: h.node)
         case .volume(let h):
             host.setVolume(share(h.local(v), in: h.node))
-        case .dial(let h, let last, let turned):
-            let a = Self.angle(h.local(v), h.node)
-            var d = a - last
-            if d > 0.5 { d -= 1 } else if d < -0.5 { d += 1 }
-            let detent = 1.0 / 30
-            var total = turned + d
-            while abs(total) >= detent {
-                let step = total > 0 ? 1.0 : -1.0
-                total -= step * detent
-                turnDial(h.node, by: step)
-            }
-            gesture = .dial(h, lastAngle: a, turned: total)
+        case .dial(let h, let last, let isTurning):
+            // The way to being a drag isn't turned (measured in Plexamp 5.1.0-beta.6).
+            guard isTurning || isDrag(to: v) else { break }
+            let p = h.local(v)
+            if isTurning { dragDial(h.node, from: last, to: p) }
+            gesture = .dial(h, last: p, isTurning: true)
+        case .key(let h) where h.dial != nil:
+            // A drag from a key sitting on a dial turns the dial, as a tap on it reaches the key (skins.md: keys can sit on a ring).
+            // So does one from a queue row on a dial, in place of the row's swipe.
+            guard let dial = h.dial, isDrag(to: v) else { break }
+            gesture = .dial(Hit(node: dial, local: h.local), last: h.local(v), isTurning: true)
         case .key(let h):
             // Held a moment and then dragged, a row moves; dragged right to left, a row still to play is swiped
             // out of the queue (skins.md § *A play queue*). A party's host swipes only.
@@ -93,33 +92,24 @@ extension PlexampSkinMainView {
         drawFrame()
     }
 
-    /// One detent of a dial: the volume a 32nd, the position 2 s (dial: `targets`, `select`).
-    func turnDial(_ n: PlexampSceneNode, by step: Double) {
-        change { [host] stage in
-            let machine = stage.machine
-            machine.inputs["dialTick"] = .float(1)
-            machine.inputs["dialDir"] = .float(step)
-            machine.inputs["dialTurn"] = .float(machine.inputs["dialTurn"].number + step)
-            let targets: [String]
-            switch n.node.properties["targets"] {
-            case let list as [String]: targets = list
-            case let one as String: targets = [one]
-            default: targets = ["volume"]
-            }
-            var index = 0
-            if let select = n.node.properties["select"] as? String { index = machine[select].whole }
-            let target = targets.isEmpty ? "volume" : targets[min(max(index, 0), targets.count - 1)]
-            switch target {
-            case "volume": host.setVolume(host.volume + step / 32)
-            case "seek":
-                let duration = machine.inputs["duration"].number
-                if duration > 0 { host.seek(toShare: (machine.inputs["position"].number + step * 2) / duration) }
-            default:
-                if target.hasPrefix("var:") {
-                    let name = String(target.dropFirst(4))
-                    machine[name] = .float(machine[name].number + step)
-                }
-            }
+    /// Points a press must move before it is a drag rather than a tap. Not from the spec: the first move taken as one.
+    private static let dragPoints: CGFloat = 3
+
+    /// Whether a press has moved far enough to be a drag rather than a tap.
+    private func isDrag(to v: NSPoint) -> Bool { pressedAt.map { hypot(v.x - $0.x, v.y - $0.y) >= Self.dragPoints } ?? false }
+
+    /// A dial dragged from one of its points to another: its turn moves with the pointer, and each whole step does something.
+    private func dragDial(_ n: PlexampSceneNode, from a: CGPoint, to b: CGPoint) {
+        change { [weak self] stage in
+            guard let self else { return }
+            let machine = stage.machine, dial = PlexampDial(n.node)
+            let d = dial.steps(from: a, to: b, in: n.frame, machine: machine)
+            machine.inputs["dialAt"] = .float(dial.at(b, in: n.frame))
+            machine.inputs["dialTurn"] = .float(machine.inputs["dialTurn"].number + d)
+            dialTurned += d
+            let whole = dialTurned.rounded(.towardZero)
+            dialTurned -= whole
+            if whole != 0 { host.turnDial(dial, by: whole, machine, previews: true) }
         }
     }
 
@@ -127,6 +117,8 @@ extension PlexampSkinMainView {
         let v = viewPoint(event)
         defer {
             gesture = .idle
+            // In turn, as the steps are: some may still wait on a frame.
+            change { [weak self] _ in self?.dialTurned = 0 }
             drawFrame()
         }
         switch gesture {
@@ -146,6 +138,12 @@ extension PlexampSkinMainView {
         case .seek(let h):
             host.seek(toShare: share(h.local(v), in: h.node))
             host.scrubPosition = nil
+        case .dial:
+            // After the steps still waiting on a frame, which may be the first to preview.
+            change { [host] _ in
+                if let share = host.scrubPosition { host.seek(toShare: share) }
+                host.scrubPosition = nil
+            }
         case .key(let h) where h.node.frame.contains(h.local(v)):
             activate(h.node, at: h.local(v), viewPoint: v)
         default:
@@ -197,11 +195,13 @@ extension PlexampSkinMainView {
         // Up is louder whether or not natural scrolling is on, as in `ScrollWheelStepper`.
         let up = event.isDirectionInvertedFromDevice ? -event.scrollingDeltaY : event.scrollingDeltaY
         let step: Double = up > 0 ? 1 : up < 0 ? -1 : 0
-        switch hit(v).map({ ($0.node, $0.node.type) }) {
-        case (let dial, "dial")?:
-            if step != 0 { turnDial(dial, by: step) }
-        case (_, "volume")?:
+        // Over a key on a dial too.
+        let under = hit(v), dial = under?.node.type == "dial" ? under?.node : under?.dial
+        switch under?.node.type {
+        case "volume":
             if step != 0 { host.setVolume(host.volume + step / 32) }
+        case _ where dial != nil:
+            if step != 0, let dial { change { [host] in host.turnDial(PlexampDial(dial.node), by: step, $0.machine, previews: false) } }
         default:
             let delta = (event.hasPreciseScrollingDeltas ? event.scrollingDeltaY : event.scrollingDeltaY * 12) / shown.layout.scale
             scroll(by: delta, at: v, pulls: event.hasPreciseScrollingDeltas,

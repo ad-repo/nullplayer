@@ -29,6 +29,7 @@ Technical documentation lives in `skills/`. Read the owning skill before changin
 - `sonique-skin-guide`: Sonique `.sgf` skins — the decoded format, the corpus, and real Sonique under Wine as the oracle
 - `aimp-skin-guide`: AIMP `.acs5`/`.acs4`/`.acs3` skins — the decoded format, the script engine, and real AIMP under Wine as the oracle
 - `plexamp-skin-guide`: Plexamp `.plexampskin`/`skin.json` skins — the published spec, the skin language, SkSL→Metal, and Plexamp desktop as the oracle
+- `plexamp-compatibility`: keeping up with the Plexamp skin spec — what changed, the gaps, the tasks, the reference skins, checking against the real Plexamp and updating it; can run fully automated
 - `cube-mode`: six ClassicPro `.wal` skins on one turnable cube — faces, mirrors, the content the cube owns
 - `marble-mode`: the windows as 3D marbles after a while idle — hiding, physics, styles, the motion sensor; and Balloon Mode, the same engine
 - `tamagotchi-mode`: the windows as an egg with a pet that lives on what is played — its rules, food, file and pet format

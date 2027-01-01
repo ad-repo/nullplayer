@@ -38,8 +38,7 @@ struct AIMPSkinCanvas {
         }
         let centred = image.fill == .center && rect.width >= CGFloat(sw) && rect.height >= CGFloat(sh)
         if centred, m == .init() {
-            drawUpright(source, in: CGRect(x: (rect.midX - CGFloat(sw) / 2).rounded(.down), y: (rect.midY - CGFloat(sh) / 2).rounded(.down),
-                                           width: CGFloat(sw), height: CGFloat(sh)))
+            drawUpright(source, in: Self.drawnRect(image, in: rect))
             return
         }
         let tiled = image.fill == .tile
@@ -281,11 +280,13 @@ struct AIMPSkinCanvas {
     private static func span(_ lower: Int, _ upper: Int) -> Range<Int> { lower..<max(lower, upper) }
 
     /// Where `paint` puts `image` in `rect`: the middle at its own size for a centred picture with no
-    /// margins, the whole rect for one with margins or drawn by its stretch spans.
+    /// margins (its own width down the whole rect for one that `stretchesDownWhole`), the whole rect for
+    /// one with margins or drawn by its stretch spans.
     static func drawnRect(_ image: AIMPSkinImage, in rect: CGRect) -> CGRect {
         let frame = image.frameSize
         guard image.fill == .center, image.drawnStretch == nil, image.margins == .init(),
               rect.width >= frame.width, rect.height >= frame.height else { return rect }
+        if image.stretchesDownWhole { return CGRect(x: rect.minX, y: rect.minY, width: frame.width, height: rect.height) }
         return CGRect(x: (rect.midX - frame.width / 2).rounded(.down), y: (rect.midY - frame.height / 2).rounded(.down),
                       width: frame.width, height: frame.height)
     }

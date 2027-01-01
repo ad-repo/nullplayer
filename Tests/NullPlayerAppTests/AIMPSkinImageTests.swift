@@ -382,6 +382,19 @@ final class AIMPSkinImageTests: XCTestCase {
         XCTAssertNil(AIMPSkinCanvas.mask(image, frame: 0, size: CGSize(width: side, height: side)), "past decodedPixels in all")
     }
 
+    /// A centred picture that names margins and spans that fit only down it is drawn its own width at its
+    /// rect's left, stretched down it (AIMP 5.40, A187; J.R ThunderStorm's right frame, #1380).
+    func testACentredPictureWithRowSpansAndMarginsStretchesDown() throws {
+        let u32 = AIMPTestProject.u32
+        var data = AIMPTestProject.aclImage(width: 4, height: 20, pixels: Data(repeating: 255, count: 4 * 20 * 4))
+        var layt = Data([0]) + u32(1) + u32(0) + u32(5) + u32(0) + u32(5) + Data(count: 16) + Data([0])
+        layt += [8, 2, 20, 0].reduce(Data()) { $0 + u32($1) }
+        data += Data("layt".utf8) + u32(layt.count) + layt
+        data += Data("draw".utf8) + u32(5) + u32(1) + Data([2])
+        let image = try AIMPSkinImage(data, name: "test.img", budget: AIMPSkinPixelBudget()) { data }
+        XCTAssertEqual(AIMPSkinCanvas.drawnRect(image, in: CGRect(x: 0, y: 0, width: 10, height: 60)), CGRect(x: 0, y: 0, width: 4, height: 60))
+    }
+
     /// Stretch spans take the place of the margins: a tall picture that names margins and spans that
     /// fit only down it is stretched whole, neither by the margins nor by the spans as rows (AIMP
     /// 5.40, a synthetic 12×60 picture sliced 5 and 5 with spans at 20 and 40).
