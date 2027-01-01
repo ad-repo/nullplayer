@@ -57,8 +57,8 @@ final class PlexampSkinHost {
     private var queueMoves = 0.0, queueStep = 0.0
     private var clockSpeed = 1.0
     private var frameCount = 0
-    /// Each track's dial step at the rating not yet written, by the token of its write: a later step or a key press on the track replaces it.
-    private var steppedRatings: [UUID: UUID] = [:]
+    /// The newest write of each track's rating: only it may go out after a dial's pause, or take its rating back when it fails.
+    private var ratingWrites: [UUID: UUID] = [:]
     /// How many times the player has come into view, and whether it is in view now (`noteVisibility`).
     private(set) var opens = 0
     private var isSeen = false
@@ -400,17 +400,16 @@ final class PlexampSkinHost {
         let rating = change(current)
         guard rating != current else { return true }
         ratings[track.id] = .known(rating)
-        // A key's write replaces a dial's step still waiting on this track, so the step can't land after it.
-        let token = UUID()
-        if settle { steppedRatings[track.id] = token } else { steppedRatings[track.id] = nil }
+        // A newer write replaces a dial's step still waiting on this track, so the step can't land after it.
+        let write = UUID()
+        ratingWrites[track.id] = write
         Task { [weak self] in
             if settle {
-                guard (try? await Task.sleep(for: Self.ratingSettle)) != nil, self?.steppedRatings[track.id] == token else { return }
-                self?.steppedRatings[track.id] = nil
+                guard (try? await Task.sleep(for: Self.ratingSettle)) != nil, self?.ratingWrites[track.id] == write else { return }
             }
             do { try await TrackRatingService.shared.setRating(rating, for: track) } catch {
-                // Not written: what the source holds is read again, unless a newer rating has been shown since.
-                if case .known(let shown)? = self?.ratings[track.id], shown == rating { self?.ratings[track.id] = nil }
+                // Not written: what the source holds is read again, unless a newer write has been asked for since.
+                if self?.ratingWrites[track.id] == write { self?.ratings[track.id] = nil }
             }
         }
         return true
