@@ -246,7 +246,7 @@ final class PlexampSkinStage {
             func walk(_ n: PlexampSceneNode) {
                 ctx.saveGState()
                 defer { ctx.restoreGState() }
-                // Where it is drawn, which is where a press finds it.
+                // Where it is drawn, which is where a press finds it but for a turned key's corners.
                 machine.externals["item"] = n.entry ?? .void
                 renderer.applyTransform(n, frame: n.frame, ctx)
                 if let box, box.node === n.node {
