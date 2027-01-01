@@ -402,14 +402,17 @@ final class PlexampSkinHost {
         let due = tracks.filter { plays[$0.id] == nil && Date().timeIntervalSince(playsUnread[$0.id] ?? .distantPast) >= Self.ratingRetry }
         guard !due.isEmpty else { return }
         for t in due { plays[t.id] = PlexampPlays() }
-        Task { [weak self] in
-            for track in due {
-                let held: PlexampPlays?
-                do { held = try await PlexampPlays.read(track) ?? PlexampPlays() } catch { held = nil }
-                guard let self else { return }
-                self.plays[track.id] = held
-                self.playsUnread[track.id] = held == nil ? Date() : nil
-                self.onContentChange?()
+        // The library's reads don't wait behind a server that stalls; the servers' go one after another.
+        for batch in [due.filter { $0.url.isFileURL }, due.filter { !$0.url.isFileURL }] where !batch.isEmpty {
+            Task { [weak self] in
+                for track in batch {
+                    let held: PlexampPlays?
+                    do { held = try await PlexampPlays.read(track) ?? PlexampPlays() } catch { held = nil }
+                    guard let self else { return }
+                    self.plays[track.id] = held
+                    self.playsUnread[track.id] = held == nil ? Date() : nil
+                    self.onContentChange?()
+                }
             }
         }
     }

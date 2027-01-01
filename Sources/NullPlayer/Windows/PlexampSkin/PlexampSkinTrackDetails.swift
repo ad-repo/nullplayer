@@ -82,6 +82,8 @@ final class PlexampSkinTrackDetails {
     /// without a second request, so a server track has no `{label}`.
     // ponytail: Plex alone reports bit depth; the others' song records don't carry one.
     private static func server(_ track: Track) async -> Details? {
+        // Another server's item has this id too: its details are another track's.
+        guard PlexampSkinOwners.isReachable(track) else { return nil }
         if let key = track.plexRatingKey, let client = PlexManager.shared.serverClient,
            let t = try? await client.fetchTrackDetails(trackID: key) {
             let media = t.media.first

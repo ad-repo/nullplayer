@@ -171,11 +171,13 @@ extension LibraryBrowserModel {
         reveal(album ? target : .init(artist: target.artist))
     }
 
-    /// One of a playing track's several artists, by name, on the source the track came from.
+    /// One of a playing track's several artists, by name, on the source the track came from. The Artists tab of a local
+    /// library lists album artists only, so a credit it doesn't list opens the track's album artist instead.
     func reveal(artist: String, of track: Track) {
-        guard let source = playingTrackRevealTarget(track)?.source else { return }
+        guard let (source, target) = playingTrackRevealTarget(track) else { return }
         if currentSource != source { currentSource = source }
-        reveal(.init(artist: .init(id: nil, name: artist)))
+        let listed = !source.isLocal || MediaLibraryStore.shared.artistOffset(named: artist, sort: currentSort) != nil
+        reveal(listed ? .init(artist: .init(id: nil, name: artist)) : .init(artist: target.artist))
     }
 
     /// The row of a file the library has scanned, by its URL; nil for one it has not.
