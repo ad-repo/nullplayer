@@ -5,8 +5,8 @@ import XCTest
 final class PlexampLibraryTests: XCTestCase {
     private typealias Album = PlexampSkinLibrary.Album
 
-    private func album(_ title: String, _ artist: String, _ year: Int?, added: Double = 0) -> Album {
-        Album(id: "\(artist)|\(title)", title: title, artist: artist, year: year, tracks: 1, rating: -1, plays: 0, added: added,
+    private func album(_ title: String, _ artist: String, _ year: Int?, added: Double = 0, played: Date? = nil) -> Album {
+        Album(id: "\(artist)|\(title)", title: title, artist: artist, year: year, tracks: 1, rating: -1, plays: .init(count: 1, last: played), added: added,
               playable: .tracks([]), track: Track(url: URL(fileURLWithPath: "/\(title).mp3"), title: title, artist: artist, album: title))
     }
 
@@ -27,6 +27,71 @@ final class PlexampLibraryTests: XCTestCase {
         XCTAssertNil(moods, "can't be had, which is not the same as empty")
         let similar = try await titles(["of": "albums", "similar": "album"])
         XCTAssertNil(similar, "only Plex knows what sounds alike")
+    }
+
+    func testPlayedSortsByWhenAndReadsAsDaysAndWords() async throws {
+        let now = try XCTUnwrap(Calendar.current.date(from: DateComponents(year: 2027, month: 1, day: 1, hour: 2)))
+        let all = [album("Never", "A", nil), album("Old", "A", nil, played: now - 48 * 86400), album("New", "A", nil, played: now - 3 * 3600)]
+        let sorted = try await PlexampSkinLibrary.make(request(["of": "albums", "sort": "played"]), playing: (title: "", artist: ""), from: all)
+        XCTAssertEqual(sorted?.map(\.title), ["New", "Old", "Never"])
+        // As measured in Plexamp 5.1.0-beta.6: three hours ago was yesterday, by the calendar.
+        func read(_ last: Date?) -> [String?] {
+            let f = PlexampPlays(count: 1, last: last).fields(now: now)
+            return [f["lastPlayed"]?.text, f["lastPlayed.words"]?.text]
+        }
+        XCTAssertEqual(read(now - 3 * 3600), ["1", "3 hours ago"])
+        XCTAssertEqual(read(now - 48 * 86400), ["48", "2 months ago"])
+        XCTAssertEqual(read(now - 330 * 86400), ["330", "a year ago"])
+        XCTAssertEqual(read(nil), ["-1", ""])
+    }
+
+    /// Local plays come from `play_events` (what playback records), by file and by album in one read; skipped events aren't plays.
+    func testLocalPlaysAreReadFromTheRecordedEvents() throws {
+        let store = MediaLibraryStore.makeForTesting()
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("PlexampLibraryTests-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { store.close(); try? FileManager.default.removeItem(at: dir) }
+        store.open(at: dir.appendingPathComponent("library.sqlite"))
+        let a = URL(fileURLWithPath: "/music/a.mp3"), b = URL(fileURLWithPath: "/music/b.mp3"), now = Date()
+        store.upsertTracks([(track: LibraryTrack(url: a, title: "a", artist: "X", album: "Al", albumArtist: "X"), sig: nil),
+                            (track: LibraryTrack(url: b, title: "b", artist: "X", album: "Al", albumArtist: "X"), sig: nil)])
+        for (url, at, skipped) in [(a, now - 100, false), (a, now - 50, false), (b, now - 10, false), (a, now - 5, true)] {
+            store.insertPlayEvent(trackId: nil, trackURL: url.absoluteString, title: nil, artist: nil, album: nil, genre: nil, playedAt: at,
+                                  durationListened: 1, source: "local", skipped: skipped)
+        }
+        let file = store.playTotals(forURL: a)
+        XCTAssertEqual(file.count, 2)
+        XCTAssertEqual(try XCTUnwrap(file.last).timeIntervalSince1970, (now - 50).timeIntervalSince1970, accuracy: 0.001)
+        XCTAssertEqual(store.playTotals(forURL: URL(fileURLWithPath: "/music/none.mp3")).count, 0)
+        let album = try XCTUnwrap(store.localAlbumPlayTotals()["X|Al"])
+        XCTAssertEqual(album.count, 3)
+        XCTAssertEqual(try XCTUnwrap(album.last).timeIntervalSince1970, (now - 10).timeIntervalSince1970, accuracy: 0.001)
+    }
+
+    /// The probe's `player_own` cell (l39-names.json): `player.lyricsOn` is the engine's flag, whatever the skin's own `lyricsOn` is.
+    func testThePlayersLyricsFlagIsTheEnginesNotTheSkinsOwn() throws {
+        let machine = try compiled("state float lyricsOn = 7.0;\nout bool engine;\nout bool own;\nvoid main() { engine = player.lyricsOn; own = lyricsOn == 7.0 && float(player.lyricsOn) < 2.0; }")
+        machine.inputs["lyricsOn"] = .bool(false)
+        machine.runMain()
+        XCTAssertFalse(machine["engine"].truth, "down: the engine's flag, not the skin's 7.0 that a dotted lookup would give")
+        XCTAssertTrue(machine["own"].truth)
+        machine.inputs["lyricsOn"] = .bool(true)
+        machine.runMain()
+        XCTAssertTrue(machine["engine"].truth && machine["own"].truth)
+    }
+
+    private func compiled(_ program: String) throws -> PlexampMachine {
+        try PlexampSkinProgram.makeMachine(program: program, library: nil, settings: [], published: [])
+    }
+
+    func testAPlayersDottedNameIsTheEnginesEvenBesideTheSkinsOwn() throws {
+        let machine = try compiled("state float lyricsOn = 7.0;\nout bool ok;\nvoid main() { ok = lyricsOn == 7.0 && player.playing == playing && player.guestDj == \"\"; }")
+        machine.inputs["playing"] = .bool(true)
+        machine.runMain()
+        XCTAssertTrue(machine["ok"].truth)
+        for name in ["nonsense", "track", "player"] {
+            XCTAssertThrowsError(try compiled("out float x;\nvoid main() { x = player.\(name); }"), name)
+        }
     }
 
     // MARK: - On a stage

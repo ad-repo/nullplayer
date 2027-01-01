@@ -119,6 +119,7 @@ final class PlexampSkinMainView: NSView {
             frameState.stage = stage
             host.lyrics.isRead = skin?.readsLyrics ?? false
             host.library.requests = skin?.lists ?? [:]
+            host.readsPlays = skin?.readsPlays ?? false
             turns.changed()
             lastKept = stage?.machine.kept ?? [:]
             shown = nil

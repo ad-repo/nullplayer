@@ -67,6 +67,25 @@ final class PlexampMotionTests: XCTestCase {
         XCTAssertEqual(at(100, "once"), 0, "once rests at its start")
     }
 
+    /// In a box of a set width it was cut to fit, so there was nothing to slide.
+    func testATextThatSlidesIsSetWhole() throws {
+        func title(_ words: String, _ more: [String: Any]) throws -> PlexampSceneNode {
+            let text: [String: Any] = ["type": "text", "text": words, "size": 20, "style": ["width": 100]].merging(more) { $1 }
+            let json: [String: Any] = ["format": 0, "name": "Slide", "root": ["type": "box", "children": [text]]]
+            let skin = try PlexampSkin(package: PlexampSkinPackage(url: URL(fileURLWithPath: "/slide.json"), name: "Slide", json: json, root: nil))
+            return PlexampScene(skin: skin, tree: try skin.tree(PlexampTreeVariant()).root, size: CGSize(width: 300, height: 300),
+                                content: PlexampSkinContent(), pixelRatio: 1).root.children[0]
+        }
+        let words = "A title much too long for its box"
+        let slides = try title(words, ["scroll": "bounce"]), cut = try title(words, [:])
+        XCTAssertGreaterThan(try XCTUnwrap(slides.text).size.width, 250)
+        XCTAssertEqual(slides.frame.width, 100, accuracy: 0.5)
+        XCTAssertLessThanOrEqual(try XCTUnwrap(cut.text).size.width, 100)
+        XCTAssertFalse(try XCTUnwrap(slides.text).startsAtRight(words))
+        let hebrew = "1. \u{5E9}\u{5DC}\u{5D5}\u{5DD} abc"
+        XCTAssertTrue(try XCTUnwrap(title(hebrew, ["scroll": "loop"]).text).startsAtRight(hebrew))
+    }
+
     /// A card turned an eighth about y, seen from 400 points: its far (right) edge drawn shorter.
     func testATurnedCardIsNarrowerOnItsFarSide() throws {
         let json: [String: Any] = ["format": 0, "name": "Turn", "root": [
@@ -101,6 +120,101 @@ final class PlexampMotionTests: XCTestCase {
         let r = titleBase.truncatingRemainder(dividingBy: 4)
         XCTAssertLessThan(min(r, 4 - r), 0.51, "the first baseline is on the grid (to Yoga's half-point rounding)")
         XCTAssertEqual(artistBase - titleBase, 28, accuracy: 0.51, "the next one step below it")
+    }
+
+    private func scene(_ root: [String: Any], topInset: CGFloat = 0) throws -> PlexampSceneNode {
+        let skin = try PlexampSkin(package: PlexampSkinPackage(url: URL(fileURLWithPath: "/l.json"), name: "l", json: ["format": 0, "name": "l", "root": root], root: nil))
+        return PlexampScene(skin: skin, tree: try skin.tree(PlexampTreeVariant()).root, size: CGSize(width: 400, height: 300), content: PlexampSkinContent(),
+                            pixelRatio: 2, topInset: topInset).root
+    }
+
+    /// TT Yellow's caption in Plexamp: each step is from the line above as it ends up, not pushed down by that one's own step again.
+    func testStepsDownAColumnDontAddUp() throws {
+        func text(_ words: String, _ step: Int) -> [String: Any] { ["type": "text", "text": words, "size": 15, "lineHeight": 20, "step": step] }
+        let caption: [String: Any] = ["type": "box", "children": [["type": "text", "text": "Title", "size": 22, "lineHeight": 28], text("Artist", 40), text("Album", 30)]]
+        let root = try scene(["type": "box", "children": [caption, text("After", 50)]])
+        let lines = root.children[0].children + [root.children[1]]
+        let bases = lines.map { $0.frame.minY + $0.text!.firstBaseline }
+        XCTAssertEqual(bases[1] - bases[0], 40, accuracy: 0.51)
+        XCTAssertEqual(bases[2] - bases[1], 30, accuracy: 0.51)
+        XCTAssertEqual(bases[3] - bases[2], 50, accuracy: 0.51)
+    }
+
+    /// A text after a box of a fixed height: the box keeps its size, so the text after it steps from the box's last line
+    /// by its own step, not by the step that went on inside the box.
+    func testAFixedBoxDoesNotPushWhatFollowsIt() throws {
+        func text(_ words: String, _ step: Int?) -> [String: Any] {
+            var t: [String: Any] = ["type": "text", "text": words, "size": 15, "lineHeight": 20]
+            if let step { t["step"] = step }
+            return t
+        }
+        let box: [String: Any] = ["type": "box", "style": ["height": 100], "children": [text("A", nil), text("B", 40)]]
+        let root = try scene(["type": "box", "children": [box, text("C", 30)]])
+        let lines = root.children[0].children + [root.children[1]]
+        let bases = lines.map { $0.frame.minY + $0.text!.firstBaseline }
+        XCTAssertEqual(bases[1] - bases[0], 40, accuracy: 0.51)
+        XCTAssertEqual(bases[2] - bases[1], 30, accuracy: 0.51)
+    }
+
+    /// Two boxes of a set height in a row: the second doesn't carry the push that went on inside the first.
+    func testTwoFixedBoxesDontPushWhatFollowsThem() throws {
+        func text(_ words: String, _ step: Int?) -> [String: Any] {
+            var t: [String: Any] = ["type": "text", "text": words, "size": 15, "lineHeight": 20]
+            if let step { t["step"] = step }
+            return t
+        }
+        let first: [String: Any] = ["type": "box", "style": ["height": 100], "children": [text("A", nil), text("B", 40)]]
+        let second: [String: Any] = ["type": "box", "style": ["height": 100], "children": [text("C", 30)]]
+        let root = try scene(["type": "box", "children": [first, second, text("D", 30)]])
+        let lines = root.children[0].children + root.children[1].children + [root.children[2]]
+        let bases = lines.map { $0.frame.minY + $0.text!.firstBaseline }
+        XCTAssertEqual(bases[1] - bases[0], 40, accuracy: 0.51)
+        XCTAssertEqual(bases[2] - bases[1], 30, accuracy: 0.51)
+        XCTAssertEqual(bases[3] - bases[2], 30, accuracy: 0.51)
+    }
+
+    /// As Plexamp 5.1.0-beta.6 lays out a probe skin: no other key without a picture of its own takes room.
+    func testAShuffleOrRepeatKeyWithoutChildrenIsAFingertipAcross() throws {
+        func key(_ action: String, _ style: [String: Any] = [:]) -> [String: Any] { ["type": "button", "action": action, "size": 18, "style": style] }
+        let root = try scene(["type": "box", "style": ["alignItems": "flex-start"],
+                              "children": [key("shuffle"), key("repeat"), key("shuffle", ["width": 20]), key("menu")]])
+        for (node, size) in zip(root.children, [CGSize(width: 44, height: 44), CGSize(width: 44, height: 44), CGSize(width: 20, height: 44), .zero]) {
+            XCTAssertEqual(node.frame.width, size.width, accuracy: 0.5)
+            XCTAssertEqual(node.frame.height, size.height, accuracy: 0.5)
+        }
+    }
+
+    func testShuffleOnIsADotUnderTheKey() throws {
+        let json: [String: Any] = ["format": 0, "name": "d", "landscape": "root", "root": ["type": "box", "fill": "#000000", "style": ["flex": 1, "alignItems": "flex-start"],
+                                   "children": [["type": "button", "action": "shuffle", "color": "#ffffff", "size": 10]]]]
+        for on in [false, true] {
+            let stage = PlexampSkinStage(skin: try PlexampSkin(package: PlexampSkinPackage(url: URL(fileURLWithPath: "/d.json"), name: "d", json: json, root: nil)), shaders: nil)
+            stage.machine.inputs["shuffled"] = .bool(on)
+            let image = try XCTUnwrap(stage.frame(window: CGSize(width: 600, height: 600), pixelRatio: 1))
+            let scale = try XCTUnwrap(stage.layout).metrics.scale
+            let dot = try XCTUnwrap(image.cropping(to: CGRect(x: 22 * scale - 1, y: 37 * scale - 1, width: 2, height: 2).integral))
+            var pixel = [UInt8](repeating: 0, count: 4)
+            let context = try XCTUnwrap(CGContext(data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(),
+                                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            context.draw(dot, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+            XCTAssertEqual(pixel[0] > 128, on)
+        }
+    }
+
+    func testASafeNodeKeepsItsOwnVerticalPadding() throws {
+        let root = try scene(["type": "box", "safe": "both", "style": ["flex": 1, "paddingVertical": 40], "children": [["type": "box", "style": ["height": 10]]]], topInset: 28)
+        XCTAssertEqual(root.children[0].frame.minY, 68, accuracy: 0.5)
+    }
+
+    func testAnAbsoluteChildTakesNoGap() throws {
+        let behind: [String: Any] = ["type": "box", "style": ["position": "absolute", "left": 0, "top": 0, "width": 5, "height": 5]]
+        let grows: [String: Any] = ["type": "box", "style": ["flex": 1]], fixed: [String: Any] = ["type": "box", "style": ["width": 100]]
+        let root = try scene(["type": "box", "style": ["width": 400, "height": 50, "flexDirection": "row", "gap": 40], "children": [behind, grows, fixed, behind]])
+        XCTAssertEqual(root.children[1].frame.width, root.frame.width - 140, accuracy: 0.5)
+        XCTAssertEqual(root.children[2].frame.maxX, root.frame.width, accuracy: 0.5)
+        let shrunk = try scene(["type": "box", "style": ["alignItems": "flex-start"], "children": [
+            ["type": "box", "style": ["flexDirection": "row", "gap": 40], "children": [fixed, fixed, behind]]]])
+        XCTAssertEqual(shrunk.children[0].frame.width, 240, accuracy: 0.5)
     }
 
     /// `"aspectRatio": "art"` (skins.md § Inputs) sizes a box by the cover's shape without `contain` too: Lucid's

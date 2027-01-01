@@ -57,11 +57,20 @@ final class PlexampSkin {
         listConditions[when] = .some(made)
         return made?.value(machine).truth ?? false
     }
+    /// Whether any of its trees has a key that closes the player, showing or not.
+    lazy var hasCloseKey: Bool = (0..<8).contains { bits in
+        guard let tree = try? tree(PlexampTreeVariant(landscape: bits & 1 > 0, regular: bits & 2 > 0, wantsBeside: bits & 4 > 0)) else { return false }
+        var found = false
+        for root in [tree.root, tree.below].compactMap({ $0 }) { root.visit { if $0.properties["action"] as? String == "close" { found = true } } }
+        return found
+    }
     /// Whether any expression reads `self` (no corpus skin does), so a frame builds the record only then.
     lazy var readsSelf = mentions(#"\bself\b"#)
     /// Whether it shows the lyrics or asks about them: for no other are they looked up. Its name and notes don't count, nor does
     /// the input `line` alone: half the corpus has a variable, a comment or a particle shape of that name.
     lazy var readsLyrics = mentions(#"[lL]yrics|\{\s*(line|next|prev)\b|"of"\s*:\s*"words"|\bline(p|Age)\b"#, skipping: ["name", "author", "description"])
+    /// Whether its queue's rows say how often or when they were last played.
+    lazy var readsPlays = mentions(#"\.(plays|lastPlayed)\b"#)
     private func mentions(_ pattern: String, skipping: Set<String> = []) -> Bool {
         let json = package.json.filter { !skipping.contains($0.key) }
         let text = String(decoding: (try? JSONSerialization.data(withJSONObject: json)) ?? Data(), as: UTF8.self)
@@ -108,9 +117,12 @@ final class PlexampSkin {
     /// The engine level this engine is written to (`plexamp-skin-guide`).
     static let engineLevel = 35
 
+    /// The level the skins site stamped a published skin for; nil for one being made.
+    static func stampedLevel(_ json: [String: Any]) -> Int? { ((json["published"] as? [String: Any])?["requires"] as? NSNumber)?.intValue }
+
     /// What a skin published for a later level says it needs; nil for one this engine should know, or that states no level.
     static func laterLevel(_ json: [String: Any]) -> String? {
-        guard let level = ((json["published"] as? [String: Any])?["requires"] as? NSNumber)?.intValue, level > engineLevel else { return nil }
+        guard let level = stampedLevel(json), level > engineLevel else { return nil }
         return "The skin may need Plexamp engine level \(level). NullPlayer supports level \(engineLevel)."
     }
 

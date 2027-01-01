@@ -48,6 +48,14 @@
 - **Plexamp skins no longer stutter while music plays.** Starline Terminal's analyzer and blinking cursor stalled for up to a third of a
   second at a time, as the skin was taken to be standing still. Other skins with a blocky or slow display run smoothly too. A skin's scope
   now follows the music, where it stood still between ten updates a second (#1386).
+- **The queue sits where Plexamp puts it.** With **Side by side** on, it stays beside the player in a tall window too where there is room, and is
+  as wide as the skin asks. Amp Hero, TT Yellow and others keep it below, as they do in Plexamp.
+- **Plexamp skins are laid out more like Plexamp.** Captions no longer drift apart line by line, a skin's own margins count under the
+  window's buttons, and a skin with a close key of its own no longer gets a second one. Crossbar's FLAC badge is back beside its caption.
+  Shuffle and repeat are in line with the other keys in twenty-two skins, Kaleido, Tracer and Vinyl among them, where they hung over the edge, and have
+  Plexamp's icons, with a dot under one that is on.
+- **Long titles in Plexamp skins slide.** In many skins a title set to slide was cut with "…" and stood still. Hebrew and Arabic
+  slide, and light up as they are sung, from their right (#1392).
 - **Plexamp skins open in place.** A skin that keeps still as its window comes back, from the Dock, from hiding or from
   behind another window, now does, where it animated each time.
 - **NullPlayer's other windows follow Plexamp skins.** They take the colours a skin takes from the cover, as the skin does (#1369).

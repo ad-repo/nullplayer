@@ -878,9 +878,12 @@ final class PlexampRenderer {
         let gap = 2 * n.textStyle.size
         let x = PlexampTextScroll.offset(mode: mode, elapsed: since, overflow: overflow, width: Double(layout.size.width),
                                          pause: num(n, "scrollPause") ?? 1.5, speed: num(n, "scrollSpeed") ?? 25, gap: gap)
-        let run = CGRect(x: frame.minX - CGFloat(x), y: frame.minY, width: layout.size.width, height: frame.height)
+        // Hebrew and Arabic start at their right and slide the other way.
+        let isMirrored = layout.startsAtRight(n.textWords)
+        let run = CGRect(x: isMirrored ? frame.maxX - layout.size.width + CGFloat(x) : frame.minX - CGFloat(x), y: frame.minY,
+                         width: layout.size.width, height: frame.height)
         guard mode == "loop" else { return [(run, "left")] }
-        return [(run, "left"), (run.offsetBy(dx: layout.size.width + CGFloat(gap), dy: 0), "left")]
+        return [(run, "left"), (run.offsetBy(dx: (isMirrored ? -1 : 1) * (layout.size.width + CGFloat(gap)), dy: 0), "left")]
     }
 
     private func viewBox(_ n: PlexampSceneNode, fallback: CGRect) -> CGRect {

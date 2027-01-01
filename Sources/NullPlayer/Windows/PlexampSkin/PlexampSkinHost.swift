@@ -70,6 +70,9 @@ final class PlexampSkinHost {
     private var peakFalls = [Double](repeating: 0, count: 64)
     private let details = PlexampSkinTrackDetails()
     let lyrics = PlexampSkinLyrics()
+    /// Whether the skin reads how often its rows were played, and that by track.
+    var readsPlays = false
+    private var plays: [UUID: PlexampPlays] = [:]
     /// The lists of the library the skin asks for.
     let library = PlexampSkinLibrary()
     /// The playing track's loudness along its length, for a shape made of it (`PlexampShapeMoment`).
@@ -136,10 +139,6 @@ final class PlexampSkinHost {
         audio.wave.stop()
     }
 
-    /// `beside` (skins.md § Inputs): the listener's Side by side, which Plexamp's desktop window grants only
-    /// while it is at least as wide as it is tall (measured: `reference/harness.md` § *The oracle*).
-    nonisolated static func beside(wanted: Bool, window: CGSize) -> Bool { wanted && window.width >= window.height }
-
     /// What a frame's inputs and its content are both told of the music.
     private struct Moment {
         let track: Track?
@@ -183,14 +182,15 @@ final class PlexampSkinHost {
         updateBands(machine, realDt: realDt)
         var content = content(m)
         lyrics.show(at: m.position, machine, &content)
-        machine.inputs["player"] = .record(["reducedMotion": .bool(NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)])
+        machine.inputs["player"] = PlexampSkinInputs.player(reducedMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
         library.follow(engine.currentTrack, onChange: onContentChange)
         library.show(&content) { [weak self] in
             self?.loadCover($0, online: false)
             return self?.covers[Self.coverKey($0)]?.image
         }
         loadPictures(m)
-        machine.queueEntry = { content.record($0) }
+        let plays = readsPlays
+        machine.queueEntry = { content.record($0, plays: plays) }
         return content
     }
 
@@ -270,7 +270,11 @@ final class PlexampSkinHost {
         // moved, rated, or shifted as the music moves on), from 1 for the first queue seen, so a program that looks the queue over on a change
         // does (Cassette's album sides: never, at 0).
         var hasher = Hasher()
-        for t in engine.playlist[loaded] { hasher.combine(t.id); hasher.combine(ratings[t.id]?.rating) }
+        for t in engine.playlist[loaded] {
+            hasher.combine(t.id); hasher.combine(ratings[t.id]?.rating)
+            // A local file's plays arrive after its first frame (`loadPlays`); a skin that reads them must see that change too.
+            if readsPlays { hasher.combine(plays[t.id]?.count); hasher.combine(plays[t.id]?.last) }
+        }
         let signature = hasher.finalize()
         if signature != queueSignature { queueSignature = signature; queueVersion += 1 }
         machine.inputs["queueVersion"] = .int(queueVersion)
@@ -285,11 +289,12 @@ final class PlexampSkinHost {
         machine.inputs["artId"] = .int(artID)
         machine.inputs["artCurrent"] = .bool(own != nil)
         machine.inputs["awake"] = .float(1)
-        machine.inputs["beside"] = .bool(Self.beside(wanted: UserDefaults.standard.bool(forKey: Self.besideKey), window: window))
+        machine.inputs["beside"] = .bool(UserDefaults.standard.bool(forKey: Self.besideKey))
         machine.inputs["hasBattery"] = .bool(false)
         machine.inputs["track"] = .record(["title": .string(track?.title ?? ""), "artist": .string(track?.artist ?? ""),
                               "album": .string(track?.album ?? ""), "addedBy": .string(""), "dj": .string(""),
                               "number": .float(Double(library.trackNumber)), "disc": .float(Double(library.discNumber))])
+        machine.inputs["playingFrom"] = .record(["title": .string(playingFrom.title), "kind": .string(playingFrom.kind)])
         // What NullPlayer has no counterpart for is hidden (2), as a host may (skins.md § *Transport controls*).
         for hidden in ["roomControl", "djControl"] { machine.inputs[hidden] = .int(2) }
         // `cast` is NullPlayer's output and cast menu, always there; `speakers` its Sonos rooms, while there are some.
@@ -305,6 +310,12 @@ final class PlexampSkinHost {
         machine.inputs["rating"] = .int(PlexampSkinRating.input(track.flatMap { ratings[$0.id]?.rating }))
     }
 
+    /// What the queue plays from, where NullPlayer knows: a radio station or a playlist.
+    private var playingFrom: (title: String, kind: String) {
+        if engine.currentTrack?.isRadioOrigin == true { return (RadioManager.shared.currentStation?.name ?? "", "radio") }
+        return engine.queuePlaylist.map { ($0.name, "playlist") } ?? ("", "")
+    }
+
     /// The words, the pictures and the queue a frame draws.
     private func content(_ m: Moment) -> PlexampSkinContent {
         let track = m.track, library = m.library
@@ -316,11 +327,11 @@ final class PlexampSkinHost {
                   duration: (t.id == track?.id ? m.duration : (t.duration ?? 0)).rounded(),
                   rating: PlexampSkinRating.input(ratings[t.id]?.rating),
                   albumID: PlexampBuiltins.stableHash(t.album ?? ""), artistID: PlexampBuiltins.stableHash(t.artist ?? ""),
-                  cover: covers[Self.coverKey(t)]?.image)
+                  cover: covers[Self.coverKey(t)]?.image, plays: plays[t.id] ?? .init())
         }
         content.current = engine.currentIndex >= 0 ? engine.currentIndex : nil
         content.cover = shownCover
-        let remaining = max(0, m.duration - m.position)
+        let remaining = max(0, m.duration - m.position), from = playingFrom
         let rate = PlexampSkinTrackDetails.bitrate(m.bitrate), hz = PlexampSkinTrackDetails.sampleRate(m.sampleRate)
         content.fields = [
             "title": track?.title ?? "", "artist": track?.artist ?? "", "album": track?.album ?? "",
@@ -328,7 +339,7 @@ final class PlexampSkinHost {
             "year": library.year > 0 ? String(library.year) : "",
             "trackNumber": library.trackNumber > 0 ? String(library.trackNumber) : "",
             "discNumber": library.discNumber > 0 ? String(library.discNumber) : "",
-            "label": library.label,
+            "label": library.label, "guestDjName": "", "playingFrom.title": from.title,
             // No other server to name: empty, as the spec has it.
             "quality": m.lossless ? "Lossless" : (track == nil ? "" : "Lossy"), "source": "",
             "time": PlexampTemplate.format(.float(m.position), "time"),
@@ -362,6 +373,20 @@ final class PlexampSkinHost {
         for t in m.loaded.sorted(by: { abs($0 - playing) < abs($1 - playing) }).map({ engine.playlist[$0] }) {
             loadCover(t, online: false)
             loadRating(t)
+            if readsPlays { loadPlays(t) }
+        }
+    }
+
+    /// A local file's plays, from the library, read once while it is in the queue.
+    // ponytail: a server's track carries no play count, so its row says 0 and never (P65).
+    private func loadPlays(_ track: Track) {
+        guard track.url.isFileURL, plays[track.id] == nil else { return }
+        plays[track.id] = PlexampPlays()
+        Task { [weak self] in
+            let url = track.url
+            let held = await Task.detached(operation: { MediaLibraryStore.shared.playTotals(forURL: url) }).value
+            self?.plays[track.id] = PlexampPlays(count: held.count, last: held.last)
+            self?.onContentChange?()
         }
     }
 

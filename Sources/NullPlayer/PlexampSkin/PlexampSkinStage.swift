@@ -135,22 +135,17 @@ final class PlexampSkinStage {
         guard skin.package.json["below"] != nil else { return .app }
         if let e = queueAtExpression { return PlexampQueuePlace(rawValue: e(machine).whole) ?? .below }
         if let word = skin.package.json["queueAt"] as? String { return PlexampBuiltins.namedConstant(word).flatMap { PlexampQueuePlace(rawValue: $0.whole) } ?? .below }
-        // With no `queueAt`, every skin follows the listener's Side by side: skins.md says only one written for
-        // engine level 18 or later does, but Plexamp 5.0.1 puts CD Player and probe skins with none of its
-        // markers beside too (the oracle, `reference/harness.md`).
-        return machine.inputs["beside"].truth ? .right : .below
+        // With no `queueAt` a skin follows the listener's Side by side, unless it is stamped for a level before there was one.
+        return machine.inputs["beside"].truth && (PlexampSkin.stampedLevel(skin.package.json) ?? 18) >= 18 ? .right : .below
     }
 
-    /// The desktop's small round close button in the window's top right corner, for a skin showing no `close`
-    /// key of its own (skins.md § Actions `close`), as Plexamp desktop draws it (measured from its captures:
-    /// centred 24 points in from the top and the right, a 26-point translucent dark disc in a light ring, a
-    /// white down chevron). Only in a window with the traffic lights' band (`topInset`), as on the desktop.
-    private func drawHostClose(_ scene: PlexampScene, window: CGSize, _ ctx: CGContext) {
+    /// The desktop's small round close button in the window's top right corner, for a skin with no `close` key in any of its trees,
+    /// showing or not (skins.md § Actions `close`; asked of Plexamp 5.1.0-beta.6), as Plexamp desktop draws it (measured from its
+    /// captures: centred 24 points in from the top and the right, a 26-point translucent dark disc in a light ring, a white down
+    /// chevron). Only in a window with the traffic lights' band (`topInset`), as on the desktop.
+    private func drawHostClose(window: CGSize, _ ctx: CGContext) {
         hostCloseRect = nil
-        guard topInset > 0, hasHostClose else { return }
-        var hasClose = false
-        scene.visit { if $0.type == "button", $0.node.properties["action"] as? String == "close" { hasClose = true } }
-        guard !hasClose else { return }
+        guard topInset > 0, hasHostClose, !skin.hasCloseKey else { return }
         let c = CGPoint(x: window.width - 24, y: 24)
         hostCloseRect = CGRect(x: c.x - 14, y: c.y - 14, width: 28, height: 28)
         ctx.saveGState()
@@ -315,7 +310,7 @@ final class PlexampSkinStage {
             guard paintBelow(scene, tree, size: layout.metrics.layoutSize, backdrop: isSplit ? backdrop : nil, on: player,
                              queue: { surface(.queue) }) else { return false }
         }
-        drawHostClose(scene, window: window, player.cg)
+        drawHostClose(window: window, player.cg)
         [scene, lastBelow].compactMap { $0 }.forEach(renderer.placeUndrawn)
         noteLists([scene, lastBelow])
         return true
@@ -367,6 +362,7 @@ final class PlexampSkinStage {
         let size = layout.metrics.layoutSize
         var variant = variant(for: size)
         variant.beside = layout.column != nil
+        variant.wantsBeside = machine.inputs["beside"].truth
         machine.inputs["queueAt"] = .int(layout.queueAt.rawValue)
         machine.inputs["width"] = .float(Double(size.width))
         machine.inputs["height"] = .float(Double(size.height))

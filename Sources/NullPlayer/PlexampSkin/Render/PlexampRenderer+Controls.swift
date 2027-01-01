@@ -12,16 +12,13 @@ extension PlexampRenderer {
         let p = n.node.properties
         guard p["icon"] != nil || p["color"] != nil || p["size"] != nil else { return }
         let action = n.node.value("action", machine: machine)?.text ?? ""
-        var name = value(n, "icon")?.text ?? ""
+        var name = value(n, "icon")?.text ?? "", isOn = false
         if name.isEmpty {
             switch action {
-            case "shuffle": name = machine.inputs["shuffled"].truth ? "button-shuffle-on" : "button-shuffle"
+            case "shuffle": (name, isOn) = ("shuffle", machine.inputs["shuffled"].truth)
             case "repeat":
-                switch Int(machine.inputs["repeat"].number) {
-                case 1: name = "button-repeat-one-on"
-                case 2: name = "button-repeat-on"
-                default: name = "button-repeat"
-                }
+                let mode = Int(machine.inputs["repeat"].number)
+                (name, isOn) = (mode == 1 ? "repeat-one" : "repeat", mode > 0)
             case "toggle": name = machine.inputs["playing"].truth ? "pause" : "play"
             case "prev": name = "previous"
             case "next", "nextAlbum": name = "next"
@@ -35,9 +32,16 @@ extension PlexampRenderer {
             default: return
             }
         }
-        let side = CGFloat(num(n, "size") ?? 24)
+        let side = CGFloat(num(n, "size") ?? 22)
         let box = CGRect(x: frame.midX - side / 2, y: frame.midY - side / 2, width: side, height: side)
-        drawIcon(named: name, color: color(n, "color") ?? 0xFFFF_FFFF, in: box, ctx)
+        let ink = color(n, "color") ?? 0xFFFF_FFFF
+        drawIcon(named: name, color: ink, in: box, ctx)
+        // Shuffle on is a dot 5 points over the key's foot, whatever the icon's size (measured in 5.1.0-beta.6; repeat, which
+        // couldn't be turned on there, is taken to be alike).
+        if isOn {
+            ctx.setFillColor(Self.cg(ink))
+            ctx.fillEllipse(in: CGRect(x: frame.midX - 2, y: frame.maxY - 9, width: 4, height: 4))
+        }
     }
 
     /// Path data in place of an icon's name: an M and then a number ("M4 12h16"). A name that only

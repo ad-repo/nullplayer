@@ -7,7 +7,10 @@ struct PlexampTreeVariant: Hashable {
     /// A tablet or desktop window, its shorter side 500 points or more; `compact` otherwise.
     var regular = true
     var tv = false
+    /// The queue is beside the player (`styleBeside`).
     var beside = false
+    /// The listener would rather have it there (`when: "beside"`), wherever it is.
+    var wantsBeside = false
 }
 
 /// One node of an expanded tree: parts placed, parameters given, named styles and blocks merged.
@@ -335,7 +338,7 @@ struct PlexampSkinExpansion {
         case "tv": value = variant.tv
         case "regular": value = variant.regular
         case "compact": value = !variant.regular
-        case "beside": value = variant.beside
+        case "beside": value = variant.wantsBeside
         default: return nil
         }
         return negated ? !value : value

@@ -132,6 +132,15 @@ final class PlexampTextLayout {
         return CGPoint(x: x, y: rect.minY + CGFloat(i) * lineHeight + firstBaseline)
     }
 
+    /// Whether `words`, set here, are read from right to left, by their first letter.
+    func startsAtRight(_ words: String) -> Bool {
+        guard let letter = words.firstIndex(where: \.isLetter)?.utf16Offset(in: words), let line = lines.first else { return false }
+        return ((CTLineGetGlyphRuns(line) as? [CTRun]) ?? []).contains {
+            let range = CTRunGetStringRange($0)
+            return CTRunGetStatus($0).contains(.rightToLeft) && (range.location..<range.location + range.length).contains(letter)
+        }
+    }
+
     /// Draws into a flipped context (y down) at `rect`, each line aligned in it.
     /// The type takes the context's fill colour.
     func draw(in context: CGContext, rect: CGRect, align: String) {

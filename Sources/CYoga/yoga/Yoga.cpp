@@ -1985,7 +1985,8 @@ static YGCollectFlexItemsRowValues YGCalculateCollectFlexItemsRowValues(
       continue;
     }
 
-    const bool isFirstElementInLine = (endOfLineIndex - startOfLineIndex) == 0;
+    // NullPlayer: as later Yoga, the first child in the flow, not the first child: an absolute or hidden one before it took a gap.
+    const bool isFirstElementInLine = flexAlgoRowMeasurement.itemsOnLine == 0;
 
     child->setLineIndex(lineCount);
     const float childMarginMainAxis =
@@ -2521,7 +2522,9 @@ static void YGJustifyMainAxis(
     const YGNodeRef child = node->getChild(i);
     const YGStyle& childStyle = child->getStyle();
     const YGLayout childLayout = child->getLayout();
-    const bool isLastChild = i == collectedFlexItemsValues.endOfLineIndex - 1;
+    // NullPlayer: as later Yoga, the last child in the flow.
+    const bool isLastChild = !collectedFlexItemsValues.relativeChildren.empty() &&
+        child == collectedFlexItemsValues.relativeChildren.back();
     // remove the gap if it is the last element of the line
     if (isLastChild) {
       betweenMainDim -= gap;

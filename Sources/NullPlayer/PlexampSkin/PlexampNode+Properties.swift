@@ -31,10 +31,13 @@ extension PlexampNode {
         value(key, machine: machine)?.numeral
     }
 
+    /// Whether a text slides: its `scroll` is a mode, a word.
+    var scrolls: Bool { properties["scroll"] is String }
+
     /// How many lines a text may take: one, unless `lines` asks for more. A string `scroll` keeps it to one, and a word-valued
     /// count is ignored unless it is an expression (`"lines": "2"` is one line, as in Plexamp).
     func lineLimit(machine: PlexampMachine) -> Int {
-        if properties["scroll"] is String { return 1 }
+        if scrolls { return 1 }
         guard (properties["lines"] as? String)?.hasPrefix("=") ?? true else { return 1 }
         return max(1, PlexampValue.whole(number("lines", machine: machine) ?? 1))
     }
@@ -74,7 +77,9 @@ extension PlexampNode {
             field: { name in
                 if name.hasPrefix("item.") {
                     guard case .record(let fields)? = entry else { return "" }
-                    return fields[String(name.dropFirst(5))]?.text ?? ""
+                    let field = String(name.dropFirst(5))
+                    // `{item.lastPlayed}` is words, where a program's is days.
+                    return (fields[field + ".words"] ?? fields[field])?.text ?? ""
                 }
                 return content.fields[name]
             },

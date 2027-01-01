@@ -137,13 +137,24 @@ final class PlexampScene {
             }
             if !padsTop, topInset > 0, Self.clearTopInset(root, inset: topInset) { layout(y, origin: .zero, scene: root) }
             // `step` and `baselineGrid` move texts by margins worked out from this layout; one more lays them out.
-            if PlexampBaselines.adjust(root) { layout(y, origin: .zero, scene: root) }
+            if PlexampBaselines.adjust(root) {
+                layout(y, origin: .zero, scene: root)
+                if PlexampBaselines.adjust(root, settling: true) { layout(y, origin: .zero, scene: root) }
+            }
         }
     }
 
     private static func addPadding(_ y: YGNodeRef, _ amount: CGFloat) {
-        let p = YGNodeStyleGetPadding(y, YGEdgeTop)
-        YGNodeStyleSetPadding(y, YGEdgeTop, (p.unit == YGUnitPoint ? p.value : 0) + Float(amount))
+        YGNodeStyleSetPadding(y, YGEdgeTop, top(y, YGNodeStyleGetPadding) + Float(amount))
+    }
+
+    /// A node's own points at its top, said of that edge, of both (`paddingVertical`) or of all.
+    static func top(_ y: YGNodeRef, _ edge: (YGNodeRef, YGEdge) -> YGValue) -> Float {
+        for e in [YGEdgeTop, YGEdgeVertical, YGEdgeAll] {
+            let value = edge(y, e)
+            if value.unit != YGUnitUndefined { return value.unit == YGUnitPoint ? value.value : 0 }
+        }
+        return 0
     }
 
     /// `safe` (skins.md § *Every node*) pads the outermost safe node clear of the top band as far as it reaches
@@ -157,8 +168,7 @@ final class PlexampScene {
                 let overlap = max(0, inset - n.frame.minY)
                 if overlap > 0 { addPadding(y, overlap); padded = overlap; changed = true }
             } else if padded > 0, n.node.properties["spill"] as? String == "top", let y = n.yoga {
-                let m = YGNodeStyleGetMargin(y, YGEdgeTop)
-                YGNodeStyleSetMargin(y, YGEdgeTop, (m.unit == YGUnitPoint ? m.value : 0) - Float(padded))
+                YGNodeStyleSetMargin(y, YGEdgeTop, top(y, YGNodeStyleGetMargin) - Float(padded))
                 changed = true
                 padded = -1   // what is inside it spills with it
             }
@@ -221,15 +231,17 @@ final class PlexampScene {
             }
             return
         }
+        func sizeUnlessStyled(_ width: Double, _ height: Double) {
+            if [YGUnitUndefined, YGUnitAuto].contains(YGNodeStyleGetWidth(y).unit) { YGNodeStyleSetWidth(y, Float(width)) }
+            if [YGUnitUndefined, YGUnitAuto].contains(YGNodeStyleGetHeight(y).unit) { YGNodeStyleSetHeight(y, Float(height)) }
+        }
         if scene.type == "rating" || scene.type == "spinner" {
             let s = scene.node.number("size", machine: machine) ?? (scene.type == "rating" ? 9 : 22)
             let g = scene.node.number("gap", machine: machine) ?? 2
-            if YGNodeStyleGetWidth(y).unit == YGUnitUndefined || YGNodeStyleGetWidth(y).unit == YGUnitAuto {
-                YGNodeStyleSetWidth(y, Float(scene.type == "rating" ? s * 5 + g * 4 : s))
-            }
-            if YGNodeStyleGetHeight(y).unit == YGUnitUndefined || YGNodeStyleGetHeight(y).unit == YGUnitAuto {
-                YGNodeStyleSetHeight(y, Float(s))
-            }
+            sizeUnlessStyled(scene.type == "rating" ? s * 5 + g * 4 : s, s)
+        } else if scene.type == "button", scene.node.children.isEmpty, ["shuffle", "repeat"].contains(scene.node.properties["action"] as? String) {
+            // The two keys Plexamp draws itself are a fingertip across, whatever their icon's `size` (measured in 5.1.0-beta.6).
+            sizeUnlessStyled(44, 44)
         }
 
         var kids: [PlexampSceneNode] = []
@@ -324,7 +336,7 @@ final class PlexampScene {
         // Only the loaded entries can be drawn.
         let indices = Self.places(node, current: content.current ?? 0, within: content.positions, machine: machine)
         return indices.enumerated().map { drawn, index in
-            let entry = content.record(index, drawnAt: drawn, count: indices.count)
+            let entry = content.record(index, drawnAt: drawn, count: indices.count, plays: skin.readsPlays)
             return index == hoveredEntry ? PlexampBuiltins.setMember(entry, "hovered", .bool(true)) : entry
         }
     }
@@ -361,7 +373,7 @@ final class PlexampScene {
             let held = libraryRows[name] ?? first..<last + 1
             libraryRows[name] = min(held.lowerBound, first)..<max(held.upperBound, last + 1)
         }
-        return shown.enumerated().map { drawn, i in (list.record(i, drawnAt: drawn, count: shown.count), i, list.entries[i].id) }
+        return shown.enumerated().map { drawn, i in (list.record(i, drawnAt: drawn, count: shown.count, plays: skin.readsPlays), i, list.entries[i].id) }
     }
 
     /// Notes the lists a node reads: one that shows, or that waits for its own list alone (language.md § *When it loads*).
@@ -416,7 +428,8 @@ final class PlexampScene {
 
 extension PlexampSceneNode {
     fileprivate func measure(width: CGFloat?) -> YGSize {
-        let layout = PlexampText.layout(textWords, textStyle, maxWidth: width)
+        // A text that slides is set whole, however narrow its box: what runs past the box is what there is to slide.
+        let layout = PlexampText.layout(textWords, textStyle, maxWidth: node.scrolls ? nil : width)
         text = layout
         return YGSize(width: Float(width.map { min(layout.size.width, $0) } ?? layout.size.width), height: Float(layout.size.height))
     }
