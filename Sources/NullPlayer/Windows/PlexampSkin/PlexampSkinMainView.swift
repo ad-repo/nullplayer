@@ -656,7 +656,8 @@ final class PlexampSkinMainView: NSView {
             // A control has the press even under a node that drags (measured in Plexamp 5.1.0-beta.6).
             guard let hit = control ?? search(scene.root, at, [], { (isTarget == nil || byDrag) && $0.dragID != nil && (isTarget?($0) ?? true) && $0.dragReach.contains($1.drag) }),
                   let node = hit.path.last else { return nil }
-            let isDrag = control == nil
+            // A node found as a drag is held by its drag's place, even under a view point its tap frame holds (`byDrag`).
+            let isDrag = control == nil || byDrag
             return Hit(node: node, dial: hit.dial.map { (node: $0.node, local: local($0.node, above: $0.above, isDrag: false)) },
                        isDrag: isDrag, skin: base, local: local(node, above: Array(hit.path.dropLast()), isDrag: isDrag))
         }
