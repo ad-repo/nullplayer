@@ -420,7 +420,7 @@ final class PlexampScene {
         var indices = Array(start..<max(start, min(end, all.upperBound)))
         if node.properties["from"] as? String == "previous" { indices.reverse() }
         if let count = node.number("count", machine: machine) { indices = Array(indices.prefix(max(0, PlexampValue.whole(count)))) }
-        if node.properties["order"] as? String == "reversed" { indices.reverse() }
+        if node.isReversed { indices.reverse() }
         return indices
     }
 
@@ -438,7 +438,7 @@ final class PlexampScene {
             let count = max(0, node.number("count", machine: skin.machine).map { PlexampValue.whole($0) } ?? 100)
             let first = Int(shelf.at.rounded()) - count / 2
             let window = (first..<first + count).clamped(to: all)
-            shown = node.properties["order"] as? String == "reversed" ? Array(window.reversed()) : Array(window)
+            shown = node.isReversed ? Array(window.reversed()) : Array(window)
         } else {
             shown = Self.places(node, current: max(0, list.current), from: 0, within: all, machine: skin.machine)
         }
