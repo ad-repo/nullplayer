@@ -47,7 +47,7 @@
 
 #### Windows Media Player skins
 
-- UI Size no longer resets when you change skins, and windows keep their size and place after a restart (#1374).
+- UI Size no longer resets when you change skins, and windows no longer grow or slip lower at each launch (#1374).
 
 #### AIMP skins
 
