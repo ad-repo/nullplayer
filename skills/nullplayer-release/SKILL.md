@@ -23,12 +23,14 @@ Invoke with `/nullplayer-release <version>` (e.g. `/nullplayer-release 0.26.1`).
 
 ### 1. Stamp the version and the changelog
 
+First run `scripts/check_changelog.py` on an up-to-date `main`. If it lists any entry, stop and fix those
+(`user-writing`) before going on: this section becomes the release notes.
+
 The version argument is the explicit instruction to bump (it overrides [[no-version-bumps]] for this run). Set it as the marketing version and turn the `## Unreleased` changelog section into the release section:
 
 ```bash
 V=0.26.1   # the version being released
 git switch main && git pull --ff-only origin main
-scripts/check_changelog.py || echo "STOP: fix these entries first (user-writing skill)"
 OLD=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" Sources/NullPlayer/Resources/Info.plist)
 # sed, not PlistBuddy Set — PlistBuddy rewrites the file and drops the NSAppTransportSecurity comment
 sed -i '' "s|<string>$OLD</string>|<string>$V</string>|" Sources/NullPlayer/Resources/Info.plist
