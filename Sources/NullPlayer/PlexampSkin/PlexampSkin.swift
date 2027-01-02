@@ -81,6 +81,8 @@ final class PlexampSkin {
         Self.matches(Self.recommendationsPattern, [node.properties, node.blocks, node.style, node.when])
     }
     private static let recommendationsPattern = #"\b(similar|related)Tracks\b"#
+    /// Whether it shows an artist's picture or its colours: for no other is one loaded.
+    lazy var readsArtistPicture = mentions(#"\\?"artist\\?"|\bitemArtist\b|\bartist([0-3]|Accent|Aspect|Art|Face)"#)
     /// Whether it asks about the playing album or artist, or rates one: in its text, and in its expanded nodes, where a `$name` is
     /// filled in (`"for": "$who"` with `"with": {"who": "album"}`), in any of their values, `when` conditions included.
     lazy var readsOwners = mentions(Self.ownersPattern) || anyNode { node in

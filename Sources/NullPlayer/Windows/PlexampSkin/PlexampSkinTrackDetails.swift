@@ -23,9 +23,13 @@ final class PlexampSkinTrackDetails {
         var duration: Double = 0
         /// Its artists, one by one, as the source lists them: Plex lists none, and has "A feat. B" as an artist of its own.
         var artists: [String] = []
+        /// The artist's picture on its server; only Plex's is known.
+        var artistThumb: String?
     }
 
     private(set) var current = Details()
+    /// Whether the source has been asked about the track, and answered or not.
+    private(set) var isRead = false
     /// 64 values 0–1, flat until the track's waveform loads (skins.md § Inputs: `seekprint`).
     private(set) var seekprint = [Double](repeating: 0, count: 64)
     /// The same, finer, for the Song-shaped outline; empty until then.
@@ -37,7 +41,7 @@ final class PlexampSkinTrackDetails {
     func follow(_ track: Track?) {
         guard track?.id != trackID else { return }
         trackID = track?.id
-        current = Details()
+        (current, isRead) = (Details(), false)
         seekprint = [Double](repeating: 0, count: 64)
         loudness = []
         guard let track else { return }
@@ -73,8 +77,9 @@ final class PlexampSkinTrackDetails {
     }
 
     private func take(_ found: Details?, for id: UUID) {
-        guard trackID == id, let found else { return }
-        current = found
+        guard trackID == id else { return }
+        isRead = true
+        if let found { current = found }
         onChange?()
     }
 
@@ -90,7 +95,8 @@ final class PlexampSkinTrackDetails {
             let stream = media?.parts.first?.streams.first { $0.streamType == .audio }
             return Details(year: t.parentYear ?? 0, trackNumber: t.index ?? 0, discNumber: t.parentIndex ?? 0,
                            codec: codecName(media?.audioCodec ?? stream?.codec), bitDepth: stream?.bitDepth ?? 0,
-                           sampleRate: media?.audioSampleRate ?? 0, bitrate: media?.bitrate ?? 0, duration: t.durationInSeconds)
+                           sampleRate: media?.audioSampleRate ?? 0, bitrate: media?.bitrate ?? 0, duration: t.durationInSeconds,
+                           artistThumb: t.grandparentThumb)
         }
         if let id = track.subsonicId, let client = SubsonicManager.shared.serverClient, let s = try? await client.fetchSong(id: id) {
             return song(year: s.year, track: s.track, discNumber: s.discNumber, codec: s.suffix,

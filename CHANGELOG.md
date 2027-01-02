@@ -32,6 +32,7 @@
 - Buttons, dials and draggable parts respond properly (#1389, #1390, #1418).
 - Long titles scroll instead of being cut off (#1392).
 - Skins remember the choices you make with their buttons (#1357).
+- On Plex, skins that show the artist use their own picture (#1434).
 - NullPlayer's other windows match the skin's colours (#1369).
 - The Equalizer keeps its size after a restart (#1429).
 - Fixed a crash in full screen with Hard Bop (#1388).

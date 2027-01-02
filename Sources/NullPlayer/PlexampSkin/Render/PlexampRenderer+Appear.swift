@@ -28,9 +28,10 @@ extension PlexampRenderer {
     func appearShare(_ n: PlexampSceneNode, waitFor: [String]) -> Double {
         let ready = waitFor.allSatisfy {
             switch $0 {
-            // NullPlayer has no artist pictures: the cover stands in for one, as in an `art`.
-            case "item", "itemArtist": return content.cover(of: n.source) != nil
-            case "art", "artist": return content.cover != nil && machine.inputs["artCurrent"].truth
+            case "item": return content.cover(of: n.source) != nil
+            case "itemArtist": return content.artistPicture(of: n.source) != nil
+            case "art": return content.cover != nil && machine.inputs["artCurrent"].truth
+            case "artist": return content.artistPicture != nil && machine.inputs["artistArtCurrent"].truth
             default: return true
             }
         }
