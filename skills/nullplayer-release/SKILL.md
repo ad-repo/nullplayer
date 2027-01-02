@@ -28,6 +28,7 @@ The version argument is the explicit instruction to bump (it overrides [[no-vers
 ```bash
 V=0.26.1   # the version being released
 git switch main && git pull --ff-only origin main
+scripts/check_changelog.py || echo "STOP: fix these entries first (user-writing skill)"
 OLD=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" Sources/NullPlayer/Resources/Info.plist)
 # sed, not PlistBuddy Set — PlistBuddy rewrites the file and drops the NSAppTransportSecurity comment
 sed -i '' "s|<string>$OLD</string>|<string>$V</string>|" Sources/NullPlayer/Resources/Info.plist
