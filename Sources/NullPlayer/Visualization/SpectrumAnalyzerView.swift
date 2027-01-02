@@ -377,7 +377,7 @@ class SpectrumAnalyzerView: NSView, GPUPicturedView {
     nonisolated(unsafe) private var renderBarCount: Int = 19        // Bar count for rendering
     nonisolated(unsafe) private var renderDecayFactor: Float = 0.25 // Decay factor for rendering
     nonisolated(unsafe) private var renderColorPalette: [SIMD4<Float>] =
-        (0..<skinPaletteSize).map(defaultPaletteEntry)  // see `setRenderPalette`
+        shaderPalette([], peak: nil)
     nonisolated(unsafe) private var renderBarWidth: CGFloat = 3.0   // Bar width for rendering
     nonisolated(unsafe) private var renderQualityMode: SpectrumQualityMode = .classic // Quality mode for rendering
     
@@ -1490,7 +1490,7 @@ class SpectrumAnalyzerView: NSView, GPUPicturedView {
         encoder.setFragmentBytes(levels, length: levels.count * MemoryLayout<Float>.stride, index: 0)
         encoder.setFragmentBytes(peaks, length: peaks.count * MemoryLayout<Float>.stride, index: 1)
         encoder.setFragmentBytes(&params, length: MemoryLayout<AnalyzerParams>.stride, index: 2)
-        // Classic only; always exactly `skinPaletteSize` entries (see `setRenderPalette`).
+        // Classic only; always what `shaderPalette` returns.
         encoder.setFragmentBytes(palette, length: palette.count * MemoryLayout<SIMD4<Float>>.stride, index: 3)
         encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
         encoder.endEncoding()
@@ -2781,7 +2781,7 @@ class SpectrumAnalyzerView: NSView, GPUPicturedView {
         }
         
         let skin = WindowManager.shared.currentSkin ?? SkinLoader.shared.loadDefault()
-        setRenderPalette(skin.visColors)
+        setRenderPalette(skin.spectrumBarColors, peak: skin.visColors.last)
     }
     
     /// Apply the spectrumColors override from the modern skin system
@@ -2790,26 +2790,24 @@ class SpectrumAnalyzerView: NSView, GPUPicturedView {
         setRenderPalette(overrideColors)
     }
 
-    /// The analyzer shaders index a 24-entry palette (0 = bottom, 23 = top); store exactly that.
-    private static let skinPaletteSize = 24
-
-    /// A green ramp, for skins with short palettes and for frames before the first skin load.
-    private static func defaultPaletteEntry(_ index: Int) -> SIMD4<Float> {
-        SIMD4<Float>(0, Float(index) / Float(skinPaletteSize - 1), 0, 1)
-    }
-
-    private func setRenderPalette(_ colors: [NSColor]) {
-        var palette = colors.prefix(Self.skinPaletteSize).map { color -> SIMD4<Float> in
+    /// What the Classic shader reads: the bars' colours from the bottom up, stretched to 24, then the peak caps'.
+    /// Without colours, as before the first skin loads, a green ramp; without `peak`, the top colour.
+    nonisolated static func shaderPalette(_ bars: [NSColor], peak: NSColor?) -> [SIMD4<Float>] {
+        let steps = 24
+        guard let top = bars.last else {
+            return ((0..<steps) + [steps - 1]).map { SIMD4<Float>(0, Float($0) / Float(steps - 1), 0, 1) }
+        }
+        return ((0..<steps).map { bars[$0 * bars.count / steps] } + [peak ?? top]).map { color in
             var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
             (color.usingColorSpace(.deviceRGB) ?? color).getRed(&r, green: &g, blue: &b, alpha: &a)
             return SIMD4<Float>(Float(r), Float(g), Float(b), Float(a))
         }
-        while palette.count < Self.skinPaletteSize {
-            palette.append(Self.defaultPaletteEntry(palette.count))
-        }
-        let finished = palette
+    }
+
+    private func setRenderPalette(_ bars: [NSColor], peak: NSColor? = nil) {
+        let palette = Self.shaderPalette(bars, peak: peak)
         dataLock.withLock {
-            renderColorPalette = finished
+            renderColorPalette = palette
         }
     }
     

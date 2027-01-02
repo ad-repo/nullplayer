@@ -62,7 +62,8 @@
 #### Classic skins
 
 - Skins with missing pictures get a proper balance slider and equalizer (#1351).
-- The spectrum has the skin's own background and colours, with no artwork or gaps showing through (#1395, #1397).
+- While music plays, the spectrum has the skin's own background and colours, with no artwork or gaps showing through (#1395, #1397).
+- The Spectrum Analyzer and Cava no longer show a skin's spectrum colours upside down (#1395).
 
 ## 1.2.0
 

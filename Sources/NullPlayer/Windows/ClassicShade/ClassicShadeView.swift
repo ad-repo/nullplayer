@@ -44,7 +44,8 @@ final class ClassicShadeView: NSView {
         setAccessibilityLabel("Rolled-up \(kind == .main ? "main window" : kind.rawValue)")
 
         let center = NotificationCenter.default
-        for name: Notification.Name in [.audioPlaybackStateChanged, .audioTrackDidChange, .timeDisplayModeDidChange] {
+        for name: Notification.Name in [.audioPlaybackStateChanged, .audioTrackDidChange, .timeDisplayModeDidChange,
+                                        .init("MainWindowVisChanged")] {
             center.addObserver(self, selector: #selector(refresh), name: name, object: nil)
         }
         center.addObserver(self, selector: #selector(highlightDidChange(_:)), name: .connectedWindowHighlightDidChange, object: nil)
@@ -271,6 +272,7 @@ final class ClassicShadeView: NSView {
         // The Delete keys would remove rows that can't be seen.
         if kind == .playlist, [51, 117].contains(event.keyCode) { return }
         fullView.keyDown(with: event)
+        needsDisplay = true  // The key may have changed the visualization, which paused sends nothing new.
     }
     override func menu(for event: NSEvent) -> NSMenu? {
         // The playlist's looks up the row under the pointer, and the strip has none.

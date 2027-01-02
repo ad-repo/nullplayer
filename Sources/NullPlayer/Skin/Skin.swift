@@ -74,8 +74,13 @@ struct Skin {
     
     // MARK: - Other Assets
     
-    /// Visualization colors
+    /// The lines of `viscolor.txt`, in the file's order: see `SkinElements.Visualization.colorCount`
     let visColors: [NSColor]
+
+    /// The 16 colours of the spectrum's bars from the bottom row up, empty without them
+    var spectrumBarColors: [NSColor] {
+        visColors.count >= SkinElements.Visualization.colorCount ? visColors[2...17].reversed() : []
+    }
     
     /// Window regions for non-rectangular shapes
     let regions: WindowRegions?

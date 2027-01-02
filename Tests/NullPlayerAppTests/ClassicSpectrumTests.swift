@@ -103,13 +103,46 @@ final class ClassicSpectrumTests: XCTestCase {
     // MARK: - Window
 
     @MainActor
-    func testStoppedTheSpectrumIsOff() throws {
-        let view = MainWindowView(frame: NSRect(x: 0, y: 0, width: 275, height: 116))
-        try XCTSkipIf(WindowManager.shared.audioEngine.state != .stopped, "another test plays")
-        XCTAssertNil(view.shownSpectrumLevels)
-        view.holdSpectrum(Array(repeating: 0.5, count: 75))
-        XCTAssertNotNil(view.shownSpectrumLevels, "bars still up keep their background")
-        view.holdSpectrum(Array(repeating: 0, count: 75))
-        XCTAssertNil(view.shownSpectrumLevels)
+    func testStoppedOrOffTheArtworkShows() throws {
+        let engine = WindowManager.shared.audioEngine, defaults = UserDefaults.standard, key = MainWindowVisMode.classicDefaultsKey
+        try XCTSkipIf(engine.state != .stopped, "another test plays")
+        let saved = defaults.object(forKey: key)
+        defer {
+            engine.state = .stopped
+            defaults.set(saved, forKey: key)
+        }
+        func shown(_ mode: MainWindowVisMode, _ state: PlaybackState) -> [Float]? {
+            defaults.set(mode.rawValue, forKey: key)
+            let view = MainWindowView(frame: NSRect(x: 0, y: 0, width: 275, height: 116))
+            engine.state = state
+            // After the state: a last frame can come in once it has stopped.
+            view.holdSpectrum(Array(repeating: 0.5, count: 75))
+            return view.shownSpectrumLevels
+        }
+        XCTAssertNil(shown(.spectrum, .stopped))
+        XCTAssertNotNil(shown(.spectrum, .paused))
+        XCTAssertNotNil(shown(.cava, .paused))
+        XCTAssertNil(shown(.none, .paused))
+    }
+
+    // MARK: - The Spectrum Analyzer and Cava
+
+    func testTheBarColoursRunFromTheBottomUp() {
+        func rgb(_ color: NSColor) -> [Int] { [color.redComponent, color.greenComponent, color.blueComponent].map { Int(($0 * 255).rounded()) } }
+        XCTAssertEqual(skin().spectrumBarColors.map(rgb), Self.lines[2...17].reversed())
+        XCTAssertEqual(skin([]).spectrumBarColors, [])
+
+        let palette = SpectrumAnalyzerView.shaderPalette([.black, .white], peak: NSColor(red: 1, green: 0, blue: 0, alpha: 1))
+        XCTAssertEqual(palette.map(\.y), Array(repeating: 0, count: 12) + Array(repeating: 1, count: 12) + [0])
+        XCTAssertEqual(SpectrumAnalyzerView.shaderPalette([.black, .white], peak: nil).last, SIMD4(1, 1, 1, 1))
+        XCTAssertEqual(SpectrumAnalyzerView.shaderPalette([], peak: nil).count, 25)
+    }
+
+    /// Its file ran the other way: navy at the top of a loud bar, nearly lost on the black.
+    func testTheBundledSkinsBarsBrightenUpwards() throws {
+        let url = try XCTUnwrap(BundleHelper.url(forResource: "NullPlayer-Silver", withExtension: "wsz", subdirectory: "Resources/Skins"))
+        let brightness = try SkinLoader.shared.load(from: url).spectrumBarColors.map { $0.redComponent + $0.greenComponent + $0.blueComponent }
+        XCTAssertEqual(brightness.count, 16)
+        XCTAssertEqual(brightness, brightness.sorted())
     }
 }

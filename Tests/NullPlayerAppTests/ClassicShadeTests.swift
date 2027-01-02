@@ -308,6 +308,8 @@ final class ClassicShadeTests: XCTestCase {
     func testTheBarsStayThroughRollingUpAndDown() throws {
         try withClassicWindows {
             _ = try openStack()
+            wm.audioEngine.state = .paused
+            defer { wm.audioEngine.state = .stopped }
             let main = try XCTUnwrap(wm.mainWindowController), view = try XCTUnwrap(controller(.main).fullView as? MainWindowView)
             main.updateSpectrum(Array(repeating: 0.9, count: 75))
             wm.setRolledUp(true, .main)
