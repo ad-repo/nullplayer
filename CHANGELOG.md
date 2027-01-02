@@ -49,7 +49,7 @@
 
 #### Windows Media Player skins
 
-- UI Size no longer resets when you change skins, and windows keep their size and place after a restart (#1374).
+- UI Size no longer resets when you change skins, and windows no longer grow or slip lower at each launch (#1374).
 
 #### AIMP skins
 
@@ -67,133 +67,77 @@
 
 ### New features
 
-- **Intel build.** `NullPlayer-Intel.dmg` is a separate download for Intel Macs, with its own versioned copy. It is **experimental**: please report problems at https://github.com/ad-repo/nullplayer/issues (related request: #463). The Apple Silicon `NullPlayer.dmg` keeps its name and stays Apple Silicon only. The update check offers each Mac its own DMG.
-- **A CD for missing album art.** In the library's Flow, Tiles and album screens, an item with no art shows
-  a plain CD in place of a flat square that was hard to see on light skins. **Libraries ▸ Missing Album
-  Art ▸ Choose Image...** uses a picture of your own, and **Default CD** goes back (#1263).
-- **Phone Remote.** **nullPlayer ▸ Phone Remote ▸ Allow Phone Remote** shows a QR code; scan it and the phone's
-  browser controls the player, with no app to install: play, seek, volume, shuffle, repeat, the sleep timer, the
-  queue, and search over every connected source. Off by default, and only for paired phones. The connection
-  isn't encrypted, so use it on a network you trust (#1273).
-- **Tooltips in Classic skins.** Rest the pointer on a button or slider of the main window, equalizer or playlist to see what
-  it is, with its key where it has one, such as "Stop (V)", and a slider's value, such as "Volume: 60%". Handy in the
-  skins that draw their buttons as something else (#1314).
-- **Marble Mode.** **Windows ▸ Marble Mode** turns every open window into a glass marble showing that window, which
-  drops to the bottom of the screen. Toss them around; double-click one and the windows come back where they
-  were. **When Idle** does it by itself after NullPlayer has been left alone for a while (off by default), **Marble
-  Style** picks Glass, Cat's-Eye, Steel or Galaxy, and **Marble Size** Small, Medium or Large. On Apple silicon
-  MacBooks they roll as you tilt the Mac. The Dock stops them, and lifts them when it slides in (#1281).
-- **Open Playlist in every skin.** Right-click a playlist window for **Open Playlist**: the playlists of the
-  source your library is on. Choosing one replaces the queue and plays it (#1255).
-- **Tamagotchi Mode.** **Windows ▸ Tamagotchi Mode**: the player turns into an egg with a virtual pet that eats what
-  you listen to, grows up, and dies of neglect. Add your own pets in the Codex pet format (#1286).
-- **Windowshade mode for Classic skins.** The roll-up button in the title bar, or a double-click on the title bar, rolls
-  the main window, equalizer or playlist up into the skin's own thin strip, and the same again rolls it back down. The
-  strips keep the clock, play buttons, seek bar, volume, balance and the current song. Docked windows follow, and the
-  windows come back rolled up after a restart (#1310).
-- **YouTube channels as cards.** The library's Flow and Tiles views now work with **Source: YouTube**: each channel
-  is a card with its picture, and opening one shows its videos as cards with their whole 16:9 thumbnails, in
-  Channels and in Search. A card shows a spinner, and how far it has got, while its video downloads (#1280).
+- **Intel build (experimental).** Intel Macs have their own download, `NullPlayer-Intel.dmg`. Please report any problems (#463).
+- **Phone Remote.** Control the player from your phone's browser, on a network you trust: **nullPlayer ▸ Phone Remote ▸ Allow Phone Remote** (#1273).
+- **Marble Mode.** Your windows turn into glass marbles you can toss around: **Windows ▸ Marble Mode** (#1281).
+- **Tamagotchi Mode.** The player becomes an egg with a pet that lives on what you play: **Windows ▸ Tamagotchi Mode** (#1286).
+- **YouTube channels as cards.** Browse channels and their videos as picture cards in the library's Flow and Tiles views (#1280).
+- **Open Playlist in every skin.** Right-click a playlist window to replace the queue with one of the playlists from your library's source (#1255).
+- **A CD for missing album art.** Items with no art show a CD, or a picture you pick in **Libraries ▸ Missing Album Art** (#1263).
+- **Windowshade mode for Classic skins.** Double-click a title bar to roll the window up into a thin strip (#1310).
+- **Tooltips in Classic skins.** Point at a button or slider to see what it does, with its key where it has one, and a slider's value (#1314).
 
 ### Fixes and improvements
 
-- **Spectrum Analyzer vis_classic passes Metal validation.** Its frame is copied into the window's drawable, which the
-  analyzer's layer now allows while vis_classic is the mode; the other modes keep their write-only layer. This applies
-  to the embedded and windowed Spectrum Analyzer in every skin family that shows it, on Apple silicon and Intel. No
-  visible fault is known on Apple silicon, where the Metal debug layer reported the copy repeatedly; the Intel build
-  aborted under the debug layer (found with the Intel DMG work, #463).
-- **Visualizations in a virtual machine.** With no graphics acceleration, as in VMware, the Visualizations
-  window was black. ProjectM, Geiss, Tripex, AVS, Goom, Corona and Smear now draw there at a reduced
-  size; NullPlayer-Fractal and NullPlayer-Fluid say they need a graphics processor (#1282).
-- **Radio song titles.** The song a station is playing now shows in every kind of skin, in the compact player
-  and in Control Center. Only Classic and Original showed it (#1262).
-- **Classic skins:** no more thin lines in the playlist's title bar and borders, between its selected rows, or in
-  the title bar of the library's small player. They showed at most UI Sizes, above all on Retina and 4K displays (#1305).
-- **Plexamp skins:**
-  - Backgrounds, analyzers and scopes that stayed blank or flat now draw, as in Paul's Appleish Skin, Starline
-    Terminal, Lucid, Ocarina Songbook and Ice Cube (#1308, #1309).
-  - The cover follows the track in skins that draw it with an effect. It could stay on an earlier track's (#1311).
-  - The seek bar and volume have their round handle, as in Plexamp (#1307).
-  - Blades 360 has its silver buttons and bright green rows (#1307).
-  - Zooming, going full screen and resizing are smooth, and heavy skins such as Crossbar run about twice as
-    fast in a large window (#1342).
-  - Glows, reflections and queue covers that were missing or cut off now show, as in Synthwave, LP, Cutout and
-    Shelf (#1342).
-  - A playing file with no art of its own shows the cover found online, as the library's background does (#1343).
-  - A skin's track-change effect, such as nu-metal's Genie, starts from the last cover, not from black, and no
-    longer plays between tracks that share a cover (#1344).
-- **ClassicPro (cPro) skins:**
-  - The bars between the library and the playlist, and between the playlist and the view above it, can be
-    dragged. Dragging one did nothing (#1264).
-  - The playlist's search shows its results above the player. They opened behind it with **Always On Top**
-    on, and searching a long playlist stopped the app for seconds (#1265).
-  - The Browser tab opens NullPlayer's search page, not the engine's old home page, whose address now
-    leads to advertising (#1261).
-  - Importing the ClassicPro engine says when it is installed (#1267).
-  - cPro Satin Carbon's song title and artist take the size, font and colour the skin gives them (#1266).
-  - The library and playlist no longer cover the frame around them, which showed most on Plasticine (#1260).
-- **Winamp Modern skins, ClassicPro included:** Shift-click selects a range of tracks in the playlist and ⌘-click adds
-  or removes one. Delete removes every selected track, where it removed only one (#1290).
-- **Winamp Modern skins:** text that states no size of its own draws at Winamp's size, where it was too
-  small, and text at the top of its box sits at Winamp's height, where it was 1 to 3 px too high (#1266).
-- **Winamp Modern skins:**
-  - The settings pages of Bento, Big Bento and Winamp Modern open, and their menu lists every page. Bento's showed
-    stacked-up entries and an empty page (#1345).
-  - In 16 older skins the song title shows the volume as you change it, and in seven of them, such as Airtel
-    Hello Tunes and MerryChristmas, the button that opens the equalizer drawer works (#1345).
-- **AVS and Geiss visualizations:** AVS presets that use Color Map show their right colors, and Geiss draws the left
-  and right channels as smooth, separate waves (#1345).
-- **Mouse wheel volume in every kind of skin.** The wheel over the player window changes the volume, as it does in
-  Classic and AIMP skins. Over a list it still scrolls the list (#1336).
-- **Winamp Modern skins:** a long playlist no longer makes the skin slow to respond. Skins with a playlist or
-  its total time in view went through every track several times a second (#1335).
-- **Winamp Modern skins:** curly apostrophes and quotes, long dashes and letters such as ø show in titles drawn in the
-  skin's own font. They were left out, so "Don’t" read "DON T" (#1333).
-- **AIMP skins:**
-  - CyberLink PowerPlayer keeps its title bar, keys and Mini Player. They vanished when its look was changed, and its
-    Mini Player was a blank white box. Its playlist manager key, and other skins', no longer hides a playlist
-    in the main window (#1299).
-  - Older skins (`.acs3`) have their own Mini Player, with the strip above it where the skin has one. Text in
-    fonts such as Trebuchet MS takes AIMP's size, so Desktop Player's display no longer runs off its edge (#1301).
-  - GrooveM2's Mini Player shows its cover and keys, and its settings window opens tall enough for its last
-    check boxes (#1303).
-- **AIMP skins:** skins with large stretched pictures draw their windows in less time. CYBERWAVE, whose spectrum
-  bars could move at a low frame rate, takes about half as long a frame (#1295).
-- **AIMP skins:** double-click a tempo, pitch, reverb or other effect slider to put it back to normal, on every
-  skin (#1299).
-- **AIMP skins:** more windows can be made taller, and the edge to drag is easier to find (#1296):
-  - Most AIMP 2 skins (`.acs`), about 100 of them, such as Black Lineage 3 and Breeze, now resize from the
-    bottom edge. They were stuck at one height. A skin that turns resizing off still doesn't resize.
-  - On a skin with a soft shadow, such as Black Glass v3.1, the shadow next to the edge resizes the window
-    too, where dragging it moved the window. The resize cursor shows wherever a drag resizes;
-    at times it didn't.
-- **AIMP 2 skins (`.acs`):**
-  - The arrows that scroll the playlist tabs are drawn, and work. Many skins had none, and Black Lineage 3 showed
-    an orange box in their place (#1298).
-  - The Mini Player's level meters show their unlit part. Breeze's had a solid red box there (#1297).
-- **Compact Mode and Compact Window (Original skins):** the library's Flow and Tiles covers no longer draw over
-  the playlist (#1285).
-- **Compact Window (Original and Metal skins):** a softer, pill-shaped look, with a rounder window, tabs,
-  displays and sliders. Compact Mode looks as it did (#1293).
-- **Hide Title Bars (Original and Metal skins):** the library and Compact Window follow it at once. They kept
-  their old layout until something else redrew them (#1293).
-- **Classic skins without their own digits or letters.** The clock, bitrate and kHz are the right way up. They were
-  upside down on skins such as Dirtbike (#1317).
-- **Classic skins without their own equalizer, main window or buttons.** The equalizer's title bar is at the top, its
-  text is the right way up, and each frequency is written under its slider. The main window's title bar strip is at
-  the top too, and the Eject symbol is the right way up (#1317).
-- **The library's Folders tab shows covers.** A folder shows its own, else that of the first folder inside it that
-  has one, in Flow, Tiles and the list (#1259).
-- **Saving playlists to a server:** two saved at almost the same time both show in the list at once. The first could
-  hide the second (#1255).
-- **The library's Flow screen:** the reflections are strongest next to the covers and fade away from them. They
-  faded the other way round.
-- **Oversized Classic skins.** A skin whose main window picture is larger than the window, such as Pioneer Wood,
-  lines up with its buttons. The whole picture was squeezed into the window (#1313).
-- **Classic skins with 16-bit pictures.** Skins such as Matrix_Neo and Butterfingers show their own background.
-  The main window was plain dark (#1316).
-- **Plexamp skins that move to the music:** the visualizer in Prism 2005 and others glides with the bass instead of
-  jumping ten times a second (#1312).
+- The song playing on a radio station shows in every kind of skin and in Control Center (#1262).
+- The mouse wheel over the player changes the volume in every kind of skin (#1336).
+- Visualizations draw in virtual machines at a reduced size, except NullPlayer-Fractal and NullPlayer-Fluid, which need a graphics processor (#1282).
+- AVS presets that use Color Map have the right colours, and Geiss draws smooth left and right waves (#1345).
+- Fixed an internal graphics error in the Spectrum Analyzer's vis_classic mode (#463).
+- The library's Folders tab shows covers (#1259).
+- Reflections in the library's Flow screen fade the right way.
+- Two playlists saved to a server at almost the same time both show up in the list (#1255).
+
+#### Winamp Modern skins
+
+- Select several tracks in the playlist with Shift-click or ⌘-click, and delete them together (#1290).
+- Long playlists no longer slow the skin down (#1335).
+- The settings pages in Bento, Big Bento and Winamp Modern open properly (#1345).
+- Some older skins now show the volume as you change it, and a few have a working equalizer button (#1345).
+- Curly quotes, long dashes and letters such as ø show in song titles (#1333).
+- Some text that was too small or sat too high now matches Winamp (#1266).
+
+#### ClassicPro skins
+
+- You can drag the bars between the library, the playlist and the view above it (#1264).
+- Playlist search no longer freezes on long playlists, and its results open in front of the player (#1265).
+- The Browser tab opens NullPlayer's search page instead of a page that now leads to ads (#1261).
+- The library and playlist no longer cover the frame around them (#1260).
+- cPro Satin Carbon's song title and artist use the skin's own text style (#1266).
+- NullPlayer tells you when the ClassicPro engine is installed (#1267).
+
+#### Plexamp skins
+
+- Backgrounds, analyzers, glows and covers that were missing now show (#1308, #1309, #1342).
+- Zooming, resizing and full screen are smooth (#1342).
+- Visualizers glide with the bass instead of jumping (#1312).
+- Skins that add an effect to the cover no longer get stuck on an earlier song's (#1311).
+- Files with no art of their own show a cover found online (#1343).
+- Track-change effects start from the last cover, and don't play between songs that share one (#1344).
+- The seek bar and volume have round handles, and Blades 360 has its own colours (#1307).
+
+#### AIMP skins
+
+- Most AIMP 2 skins (about 100) can now be made taller, and window edges are easier to grab (#1296).
+- Double-click an effect slider to reset it (#1299).
+- Skins with large pictures draw faster (#1295).
+- CyberLink PowerPlayer keeps its title bar, keys and Mini Player (#1299).
+- Older skins have their own Mini Player, and text in some fonts no longer runs off the display (#1301).
+- GrooveM2's Mini Player and settings window show everything they should (#1303).
+- In AIMP 2 skins, the playlist tab arrows work and the level meters draw correctly (#1297, #1298).
+
+#### Original and Metal skins
+
+- Compact Window has a softer, rounder look (#1293).
+- **Hide Title Bars** takes effect at once in the library and Compact Window (#1293).
+- Library covers no longer draw over the playlist in Compact Mode and Compact Window (#1285).
+
+#### Classic skins
+
+- No more thin lines in the playlist's title bar, borders and selected rows (#1305).
+- Skins with missing pictures draw their clock, equalizer and buttons the right way up (#1317).
+- Skins with an oversized main picture line up with their buttons (#1313).
+- Skins with 16-bit pictures show their own background (#1316).
 
 ## 1.1.1
 
