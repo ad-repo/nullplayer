@@ -2781,7 +2781,7 @@ class SpectrumAnalyzerView: NSView, GPUPicturedView {
         }
         
         let skin = WindowManager.shared.currentSkin ?? SkinLoader.shared.loadDefault()
-        setRenderPalette(skin.spectrumBarColors, peak: skin.visColors.last)
+        setRenderPalette(skin.spectrumBarColors, peak: skin.spectrumPeakColor)
     }
     
     /// Apply the spectrumColors override from the modern skin system
@@ -2790,18 +2790,23 @@ class SpectrumAnalyzerView: NSView, GPUPicturedView {
         setRenderPalette(overrideColors)
     }
 
-    /// What the Classic shader reads: the bars' colours from the bottom up, stretched to 24, then the peak caps'.
+    /// What the Classic shader reads: the bars' colours from the bottom up, blended into 24 even steps, then the peak caps'.
     /// Without colours, as before the first skin loads, a green ramp; without `peak`, the top colour.
     nonisolated static func shaderPalette(_ bars: [NSColor], peak: NSColor?) -> [SIMD4<Float>] {
         let steps = 24
-        guard let top = bars.last else {
+        guard !bars.isEmpty else {
             return ((0..<steps) + [steps - 1]).map { SIMD4<Float>(0, Float($0) / Float(steps - 1), 0, 1) }
         }
-        return ((0..<steps).map { bars[$0 * bars.count / steps] } + [peak ?? top]).map { color in
+        let colors = (bars + [peak ?? bars[bars.count - 1]]).map { color in
             var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
             (color.usingColorSpace(.deviceRGB) ?? color).getRed(&r, green: &g, blue: &b, alpha: &a)
             return SIMD4<Float>(Float(r), Float(g), Float(b), Float(a))
         }
+        return (0..<steps).map { step in
+            let position = Float(step * (bars.count - 1)) / Float(steps - 1)
+            let lower = Int(position), upper = min(lower + 1, bars.count - 1)
+            return simd_mix(colors[lower], colors[upper], SIMD4(repeating: position - Float(lower)))
+        } + [colors[bars.count]]
     }
 
     private func setRenderPalette(_ bars: [NSColor], peak: NSColor? = nil) {

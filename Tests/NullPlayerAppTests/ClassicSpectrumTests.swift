@@ -53,6 +53,11 @@ final class ClassicSpectrumTests: XCTestCase {
         }
     }
 
+    func testALevelBelowZeroIsAnEmptyBar() throws {
+        let empty = try drawn(Main.displayArea) { $0.drawSpectrumAnalyzer(levels: [], in: $1) }
+        XCTAssertEqual(try drawn(Main.displayArea) { $0.drawSpectrumAnalyzer(levels: Array(repeating: -1, count: 75), in: $1) }, empty)
+    }
+
     /// #1397: dark lines between the rows of a bar wherever the UI Size put them inside a device pixel.
     func testNothingShowsBetweenTheRowsOfABar() throws {
         for scale in [1.25, 1.24, 1.5625, 1.875, 2.5, 3] as [CGFloat] {
@@ -100,6 +105,12 @@ final class ClassicSpectrumTests: XCTestCase {
         XCTAssertEqual(try loaded(Data("1,2,3\n4,5,6".utf8)), [[1, 2, 3], [4, 5, 6]] + winamps.dropFirst(2))
     }
 
+    /// The peaks' colour is the 24th line, also in the skins whose file goes on after it.
+    func testLinesAfterThe24thAreIgnored() throws {
+        let text = (Self.lines + [[1, 2, 3]]).map { "\($0[0]),\($0[1]),\($0[2])" }.joined(separator: "\n")
+        XCTAssertEqual(try loaded(Data(text.utf8)), Self.lines)
+    }
+
     // MARK: - Window
 
     @MainActor
@@ -131,9 +142,13 @@ final class ClassicSpectrumTests: XCTestCase {
         func rgb(_ color: NSColor) -> [Int] { [color.redComponent, color.greenComponent, color.blueComponent].map { Int(($0 * 255).rounded()) } }
         XCTAssertEqual(skin().spectrumBarColors.map(rgb), Self.lines[2...17].reversed())
         XCTAssertEqual(skin([]).spectrumBarColors, [])
+        XCTAssertEqual(skin().spectrumPeakColor.map(rgb), Self.lines[23])
 
         let palette = SpectrumAnalyzerView.shaderPalette([.black, .white], peak: NSColor(red: 1, green: 0, blue: 0, alpha: 1))
-        XCTAssertEqual(palette.map(\.y), Array(repeating: 0, count: 12) + Array(repeating: 1, count: 12) + [0])
+        for (step, green) in palette.map(\.y).dropLast().enumerated() { XCTAssertEqual(green, Float(step) / 23, accuracy: 0.001) }
+        XCTAssertEqual(palette.last, SIMD4(1, 0, 0, 1))
+        let ramp = (0..<24).map { NSColor(red: CGFloat($0) / 23, green: 0, blue: 0, alpha: 1) }
+        XCTAssertEqual(SpectrumAnalyzerView.shaderPalette(ramp, peak: nil).dropLast().map(\.x), (0..<24).map { Float(CGFloat($0) / 23) }, "24 stay as they are")
         XCTAssertEqual(SpectrumAnalyzerView.shaderPalette([.black, .white], peak: nil).last, SIMD4(1, 1, 1, 1))
         XCTAssertEqual(SpectrumAnalyzerView.shaderPalette([], peak: nil).count, 25)
     }

@@ -298,7 +298,8 @@ class SkinLoader {
                   let red = Int(match.1), let green = Int(match.2), let blue = Int(match.3) else { return nil }
             return Self.visColor(red, green, blue)
         }
-        return colors + defaultVisColors().dropFirst(colors.count)
+        // Some files go on past the peaks' line.
+        return Array((colors + defaultVisColors().dropFirst(colors.count)).prefix(SkinElements.Visualization.colorCount))
     }
 
     /// Winamp's, for a skin without the file and for the lines a short one leaves out.

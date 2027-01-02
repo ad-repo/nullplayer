@@ -1085,8 +1085,9 @@ class MainWindowView: NSView {
         context.restoreGState()
 
         // CavaDrawing assumes AppKit's unflipped, bottom-left coordinate space. Draw after
-        // restoring the classic skin transform so bars grow upward rather than downward.
-        if mainVisMode == .cava, let presenter = cavaPresenter {
+        // restoring the classic skin transform so bars grow upward rather than downward. Cava holds its
+        // last bars when the sound ends; stopped, the artwork shows without them.
+        if mainVisMode == .cava, shownSpectrumLevels != nil, let presenter = cavaPresenter {
             let visRect = exactViewRect(forSkinRect: SkinElements.Visualization.displayArea)
             if dirtyRect.intersects(visRect) {
                 CavaDrawing.draw(

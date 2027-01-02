@@ -8,6 +8,7 @@ extension SkinRenderer {
         typealias Main = SkinElements.Visualization
         let rows = Int(Main.displayArea.height)
         let heights = Self.barLevels(levels, bars: Main.barCount).map { Int($0 * Float(rows)) }
+        // Row N has line N, but lines 0 and 1 are the background's: the top three rows share line 2.
         drawSpectrum(heights: heights, barWidth: Int(Main.barWidth), pitch: Int(Main.barWidth + Main.barSpacing),
                      in: Main.displayArea, dotted: true, context: context) { max($0, 2) }
     }
@@ -44,7 +45,7 @@ extension SkinRenderer {
         guard colors.count >= SkinElements.Visualization.colorCount else { return }
         let width = Int(area.width), height = Int(area.height)
         var pixels = (0..<width * height).map { dotted && $0 / width % 2 == 1 && $0 % width % 2 == 0 ? colors[1] : colors[0] }
-        for (bar, barHeight) in heights.enumerated() {
+        for (bar, barHeight) in heights.enumerated() where barHeight > 0 {
             for y in max(0, height - barHeight)..<height {
                 for x in (bar * pitch)..<min(bar * pitch + barWidth, width) { pixels[y * width + x] = colors[line(y)] }
             }

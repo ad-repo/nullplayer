@@ -18,7 +18,7 @@ Dedicated Metal-based spectrum analyzer providing larger, more detailed view tha
 - **Bar Count**: 84 bars (vs 19 in main window)
 - **Rendering**: Metal GPU shaders at 60Hz
 - **Window Geometry**: default 275×116 at 1×; supports horizontal + vertical stretching with skin minimum size constraints
-- **Color Source**: skin's `viscolor.txt`: `Skin.spectrumBarColors` (its 16 bar rows, which the file lists top down, from the bottom up) for the bars, its last line for the peak caps. Under a `.wal` / `.wmz` skin,
+- **Color Source**: skin's `viscolor.txt`: `Skin.spectrumBarColors` (its 16 bar rows, which the file lists top down, from the bottom up) for the bars, `spectrumPeakColor` (line 23) for the peak caps. Under a `.wal` / `.wmz` skin,
   `SpectrumView.applyHostedSpectrumColors` sets `spectrumColors` to
   `SkinnedSurfaceStyle.visualizationRamp()` (24 steps, dim text → current text) — at setup, from
   `applyPalette` and on `.hostedSurfaceStyleDidChange`; nil returns to the Classic skin's. Applied at setup

@@ -378,7 +378,7 @@ final class EqualizerStudioView: NSView {
         let wm = WindowManager.shared
         switch wm.uiMode.controllerFamily {
         case .classic:
-            if let colors = wm.currentSkin?.visColors, colors.count >= 18 { return [colors[17], colors[9], colors[2]] }
+            if let bars = wm.currentSkin?.spectrumBarColors, let low = bars.first, let high = bars.last { return [low, bars[bars.count / 2], high] }
         case .nullPlayerModern:
             if let skin = ModernSkinEngine.shared.currentSkin { return [skin.eqLowColor, skin.eqMidColor, skin.eqHighColor] }
         case .winampModern, .wmp, .audion, .sonique, .aimp, .cube, .plexamp:
