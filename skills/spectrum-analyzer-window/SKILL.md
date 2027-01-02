@@ -73,8 +73,8 @@ is a shader decision, not CPU state. Its motion is covered by `AnalyzerCurveTest
   fall under constant gravity.
 - **Smoothness comes from sub-pixel edges**: every height is anti-aliased in the shader, so slow
   motion never steps. Don't quantize heights to rows — that is what made the old modes judder.
-- **Palette**: Classic reads `renderColorPalette`, always exactly 24 entries (0 = bottom, 23 = top;
-  `setRenderPalette` truncates or pads), the same convention as the main window's CPU renderer. Enhanced and Ultra carry fixed palettes.
+- **Palette**: Classic reads `renderColorPalette`, the 25 entries `shaderPalette` returns: the bar
+  colours blended into 0–23 (bottom to top), then the peak-cap colour at 24. Enhanced and Ultra carry fixed palettes.
 - **Small views**: Ultra sizes caps to the view;
   Enhanced hides its peak trace below ~40 pt. Enhanced samples the curve 16 times per pixel for a
   true crest distance, so it is in the fullscreen contents-scale cap with the other heavy shaders.

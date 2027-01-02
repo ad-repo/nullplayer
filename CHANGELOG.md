@@ -63,7 +63,7 @@
 
 - Skins with missing pictures get a proper balance slider and equalizer (#1351).
 - While music plays, the spectrum has the skin's own background and colours, with no artwork or gaps showing through (#1395, #1397).
-- The Spectrum Analyzer and Cava use a skin's spectrum colours the right way round (#1395).
+- The Spectrum Analyzer and the main window's Cava use a skin's spectrum colours the right way round (#1395).
 - The rolled-up player shows no spectrum when its visualization is **Off** (#1395).
 
 ## 1.2.0

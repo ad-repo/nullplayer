@@ -306,6 +306,11 @@ final class ClassicShadeTests: XCTestCase {
 
     /// Paused, no more levels come, so the bars there are stay, on the way up as on the way down.
     func testTheBarsStayThroughRollingUpAndDown() throws {
+        let defaults = UserDefaults.standard, key = MainWindowVisMode.classicDefaultsKey
+        let saved = defaults.object(forKey: key)
+        defer { defaults.set(saved, forKey: key) }
+        // With the mode Off a strip has no bars to keep.
+        defaults.set(MainWindowVisMode.spectrum.rawValue, forKey: key)
         try withClassicWindows {
             _ = try openStack()
             wm.audioEngine.state = .paused
