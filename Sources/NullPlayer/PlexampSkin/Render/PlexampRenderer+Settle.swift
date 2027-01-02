@@ -7,10 +7,12 @@ struct PlexampSettleReading: Equatable {
         let frame: CGRect
         let words: String
         let entry: PlexampValue?
+        /// The picture an `art` draws: a row's artist's arrives after the row has settled, with nothing else to show it.
+        let picture: ObjectIdentifier?
     }
     let values: [PlexampValue]
     let parts: [Part]
-    let cover: ObjectIdentifier?
+    let cover: ObjectIdentifier?, artist: ObjectIdentifier?
 }
 
 /// skins.md § `feedback`: `settle: 3` holds its last frame once 3 seconds have passed since anything it reads last changed.
@@ -22,11 +24,15 @@ extension PlexampRenderer {
         effects.settleNames[ObjectIdentifier(n.node)] = names
         var parts: [PlexampSettleReading.Part] = []
         func add(_ m: PlexampSceneNode) {
-            parts.append(.init(frame: m.frame, words: m.textWords, entry: m.entry))
+            bind(m)
+            parts.append(.init(frame: m.frame, words: m.textWords, entry: m.entry, picture: m.node.type == "art" ? artImage(m).map(ObjectIdentifier.init) : nil))
             m.children.forEach(add)
         }
+        let enclosing = (machine.externals["item"], machine.externals["self"])
         add(n)
-        let reading = PlexampSettleReading(values: names.map { machine[$0] }, parts: parts, cover: content.cover.map(ObjectIdentifier.init))
+        (machine.externals["item"], machine.externals["self"]) = enclosing
+        let reading = PlexampSettleReading(values: names.map { machine[$0] }, parts: parts, cover: content.cover.map(ObjectIdentifier.init),
+                                           artist: content.artistCover.map(ObjectIdentifier.init))
         let now = machine.inputs["realTime"].number
         guard let last = effects.settling[key], last.reading == reading, last.since <= now else {
             effects.settling[key] = (reading, now)

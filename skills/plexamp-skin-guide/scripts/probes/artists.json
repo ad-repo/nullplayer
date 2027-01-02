@@ -1,0 +1,26 @@
+{
+  "format": 0,
+  "name": "Artists",
+  "author": {"name": "NullPlayer reference"},
+  "scale": false,
+  "landscape": "root",
+  "lists": {"all": {"of": "artists"}, "sim": {"of": "artists", "similar": "artist"}},
+  "root": {"type": "box", "fill": "#101010", "style": {"flex": 1, "padding": 50, "gap": 10}, "children": [
+    {"type": "box", "style": {"flexDirection": "row", "gap": 20}, "children": [
+      {"type": "art", "image": "cover", "style": {"width": 100, "height": 100}},
+      {"type": "art", "image": "artist", "style": {"width": 100, "height": 100}},
+      {"type": "box", "fill": "=artist0", "style": {"width": 50, "height": 100}},
+      {"type": "box", "fill": "=artist1", "style": {"width": 50, "height": 100}},
+      {"type": "box", "fill": "=artist2", "style": {"width": 50, "height": 100}},
+      {"type": "box", "fill": "=artist3", "style": {"width": 50, "height": 100}},
+      {"type": "box", "fill": "=artistAccent", "style": {"width": 50, "height": 100}},
+      {"type": "text", "text": "aspect {=artistAspect} cover {=artAspect}", "size": 15, "color": "#ffffff"}
+    ]},
+    {"type": "repeat", "of": "lists.all", "count": 6, "style": {"flexDirection": "row", "gap": 10}, "item": {"type": "box", "style": {"width": 105}, "children": [
+      {"type": "art", "image": "item", "style": {"width": 105, "height": 105}}, {"type": "text", "text": "{item.title}", "size": 11, "color": "#ffffff", "lines": 1}]}},
+    {"type": "repeat", "of": "lists.sim", "count": 6, "style": {"flexDirection": "row", "gap": 10}, "item": {"type": "box", "style": {"width": 105}, "children": [
+      {"type": "art", "image": "item", "style": {"width": 105, "height": 105}}, {"type": "text", "text": "{item.title}", "size": 11, "color": "#ffffff", "lines": 1}]}},
+    {"type": "repeat", "of": "similarTracks", "count": 6, "style": {"flexDirection": "row", "gap": 10}, "item": {"type": "box", "style": {"width": 105}, "children": [
+      {"type": "art", "image": "itemArtist", "style": {"width": 105, "height": 105}}, {"type": "text", "text": "{item.artist}", "size": 11, "color": "#ffffff", "lines": 1}]}}
+  ]}
+}

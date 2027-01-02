@@ -74,6 +74,7 @@ enum PlexampSkinPalette {
         let stage = PlexampSkinStage(skin: skin)
         PlexampSkinHost.applyTheme(to: stage.machine)
         stage.machine.inputs["artCurrent"] = .bool(palette != nil)
+        stage.machine.inputs["artistArtCurrent"] = .bool(palette != nil)
         stage.content.cover = picture
         stage.applyPalette(of: palette)
         guard let image = stage.frame(window: sampleSize, pixelRatio: 1), let scene = stage.lastScene else { return nil }

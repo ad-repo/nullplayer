@@ -23,6 +23,10 @@ struct PlexampSkinContent {
     /// The playing track's artists, where its source lists them.
     var credits: [String] = []
     var cover: CGImage?
+    /// The playing artist's picture, where there is one (`artistPicture`).
+    var artistCover: CGImage?
+    /// What `"image": "artist"` shows: the cover for an artist without a picture.
+    var artistPicture: CGImage? { artistCover ?? cover }
     /// The queue's loaded entries, the ones round the playing one (skins.md: about 30 either side), and where in the
     /// whole queue the first of them is. Everything else names an entry by its position in the whole queue.
     var queue: [Entry] = []
@@ -48,6 +52,12 @@ struct PlexampSkinContent {
         }
         guard let entries = lists[list]?.entries, entries.indices.contains(index) else { return nil }
         return entries[index].cover
+    }
+
+    /// The picture of a row's artist, its cover where none is known: only the Related tab's songs say theirs.
+    func artistPicture(of row: PlexampRowSource?) -> CGImage? {
+        guard case .album(let list, let index, _)? = row, let entries = lists[list]?.entries, entries.indices.contains(index) else { return cover(of: row) }
+        return entries[index].artistCover ?? entries[index].cover
     }
 
     /// The entry at a position in the whole queue; nil outside the loaded ones.

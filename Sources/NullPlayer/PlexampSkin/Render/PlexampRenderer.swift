@@ -759,9 +759,10 @@ final class PlexampRenderer {
     func artImage(_ n: PlexampSceneNode) -> CGImage? {
         let key = n.node.value("image", machine: machine)?.text ?? "cover"
         switch key {
-        case "cover", "", "artist": return content.cover
-        case "item", "itemArtist":
-            return content.cover(of: n.source)
+        case "cover", "": return content.cover
+        case "artist": return content.artistPicture
+        case "item": return content.cover(of: n.source)
+        case "itemArtist": return content.artistPicture(of: n.source)
         case "picked": return content.picked.cover
         case "source", "addedBy", "roomHost", "partyQr": return nil
         default:

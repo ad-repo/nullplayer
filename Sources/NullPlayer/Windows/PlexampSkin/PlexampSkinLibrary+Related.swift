@@ -74,7 +74,9 @@ extension PlexampSkinLibrary {
         guard let client = PlexManager.shared.serverClient, let library = PlexManager.shared.currentLibrary?.id else { throw URLError(.notConnectedToInternet) }
         func item(_ song: PlexTrack) -> Item? {
             PlexManager.track(from: song, client: client).map {
-                .song($0, year: song.parentYear, rating: song.userRating.map { Int($0) } ?? -1, plays: .init(count: song.viewCount ?? 0, last: song.lastViewedAt))
+                var item = Item.song($0, year: song.parentYear, rating: song.userRating.map { Int($0) } ?? -1, plays: .init(count: song.viewCount ?? 0, last: song.lastViewedAt))
+                item.artistTrack = Item.artist($0.artist, thumb: song.grandparentThumb, server: $0.plexServerId)
+                return item
             }
         }
         async let near = client.fetchTracks(similarTo: key, limit: mostSimilar)

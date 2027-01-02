@@ -73,6 +73,11 @@ final class PlexampSkinHost {
     let owners = PlexampSkinOwners()
     /// Whether the skin reads how often its rows were played, and that by track.
     var readsPlays = false
+    /// The playing artist's picture-track, and its picture held as the cover is (`setArtist`).
+    private var artist: Track?
+    private var artistCover: CGImage?
+    private var shownArtist: CGImage?
+    private var artistArtID = 0
     private var plays: [UUID: PlexampPlays] = [:]
     /// When a track's plays are to be read again.
     private var playsDue: [UUID: Date] = [:]
@@ -302,6 +307,7 @@ final class PlexampSkinHost {
         if own != nil || missing, own !== shownCover { shownCover = own; artID += 1; onCover?() }
         machine.inputs["artId"] = .int(artID)
         machine.inputs["artCurrent"] = .bool(own != nil)
+        setArtist(machine, track, coverCurrent: own != nil)
         machine.inputs["awake"] = .float(1)
         machine.inputs["beside"] = .bool(UserDefaults.standard.bool(forKey: Self.besideKey))
         machine.inputs["hasBattery"] = .bool(false)
@@ -356,6 +362,7 @@ final class PlexampSkinHost {
         }
         content.current = engine.currentIndex >= 0 ? engine.currentIndex : nil
         content.cover = shownCover
+        content.artistCover = artistCover
         content.credits = library.artists
         content.playingFromOpens = playingFromPlaylist != nil
         let remaining = max(0, m.duration - m.position), from = playingFrom
@@ -446,6 +453,26 @@ final class PlexampSkinHost {
         guard count > 0 else { return 0..<0 }
         let i = min(max(current, 0), count - 1)
         return max(0, i - reach)..<min(count, i + reach + 1)
+    }
+
+    /// The playing artist's picture, held as the cover is: the last one until theirs has come, or is known not to.
+    /// `coverCurrent`: whether the cover is the playing track's own, which an artist without a picture shows instead.
+    private func setArtist(_ machine: PlexampMachine, _ track: Track?, coverCurrent: Bool) {
+        let thumb = library.readsArtistPicture ? details.current.artistThumb : nil, server = track?.plexServerId
+        // Rebuilt only when the thumb or the server changes: this runs every frame.
+        if artist?.artworkThumb != thumb || artist?.plexServerId != server {
+            artist = PlexampSkinLibrary.Item.artist(track?.artist, thumb: thumb, server: server)
+        }
+        let own = artist.flatMap { covers[Self.coverKey($0)]?.image }
+        // Only Plex names an artist's picture, so for any other source's track there is none to wait for.
+        let missing = artist.map { failedCovers[Self.coverKey($0)] != nil }
+            ?? (!library.readsArtistPicture || track?.plexRatingKey == nil || details.isRead)
+        if own != nil || missing { artistCover = own }
+        let shown = artistCover ?? shownCover
+        if shown !== shownArtist { shownArtist = shown; artistArtID += 1 }
+        machine.inputs["artistArtId"] = .int(artistArtID)
+        machine.inputs["artistArtCurrent"] = .bool(own != nil || missing && coverCurrent)
+        if let artist { loadCover(artist, online: false) }
     }
 
     /// One picture per cover, not per track: an album's tracks share their server's thumb.
@@ -576,7 +603,7 @@ final class PlexampSkinHost {
                 // Past 96 pictures, those the queue no longer loads go; never the one shown.
                 if self.covers.count > 96 {
                     let loaded = Self.loadedPositions(count: self.engine.playlist.count, current: self.engine.currentIndex)
-                    let keep = Set((self.engine.playlist[loaded] + [self.engine.currentTrack].compactMap { $0 } + self.library.inView).map(Self.coverKey))
+                    let keep = Set((self.engine.playlist[loaded] + [self.engine.currentTrack, self.artist].compactMap { $0 } + self.library.inView).map(Self.coverKey))
                     self.covers = self.covers.filter { keep.contains($0.key) }
                 }
                 // An album's files each hold a copy of its cover: a copy is the same picture, not another (`artId`).

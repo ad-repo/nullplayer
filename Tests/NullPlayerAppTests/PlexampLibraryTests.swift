@@ -308,6 +308,93 @@ final class PlexampLibraryTests: XCTestCase {
         XCTAssertEqual(content.lists["mine"]?.entries.count, 0)
     }
 
+    /// An artist's entry shows their own picture, whatever else the skin reads, and an album's cover where none is known.
+    func testAnArtistsEntryShowsTheirOwnPicture() throws {
+        func loaded(thumb: String?, of item: Item? = nil) throws -> [Track] {
+            let library = PlexampSkinLibrary()
+            library.requests = ["mine": try request(["of": "artists"])]
+            (library.source, library.sourceReadAt, library.asked) = (.local, Date(), ["mine"])
+            library.readsArtistPicture = item != nil
+            var artist = item ?? Item.group(.artist, "Cult", of: [album("B", "Cult", 1987)])
+            artist.artistTrack = Item.artist("Cult", thumb: thumb, server: "s")
+            library.items["mine"] = [artist]
+            library.lists["mine"] = PlexampLibraryList(state: .ready, entries: [.init(title: "Cult")], current: 0)
+            library.drawn = ["mine": 0..<1]
+            var content = PlexampSkinContent()
+            library.show(&content) { _ in nil }
+            return library.inView
+        }
+        XCTAssertEqual(try loaded(thumb: nil).map(\.title), ["B"])
+        XCTAssertEqual(try loaded(thumb: "/library/metadata/9/thumb").map(\.artworkThumb), ["/library/metadata/9/thumb", nil], "and its album stays its fallback")
+        let listed = try loaded(thumb: "/library/metadata/9/thumb", of: album("B", "Cult", 1987))
+        XCTAssertEqual(listed.map(\.artworkThumb), [nil, "/library/metadata/9/thumb"], "an album's, for `itemArtist`, is kept while it shows")
+    }
+
+    /// An artist whose picture fails to load keeps its album's cover, as its row did before the picture was asked for.
+    func testAnArtistsRowFallsBackToItsAlbumCoverWhenThePictureIsMissing() throws {
+        let library = PlexampSkinLibrary()
+        library.requests = ["mine": try request(["of": "artists"])]
+        (library.source, library.sourceReadAt, library.asked) = (.local, Date(), ["mine"])
+        var artist = Item.group(.artist, "Cult", of: [album("B", "Cult", 1987)])
+        artist.artistTrack = Item.artist("Cult", thumb: "/library/metadata/9/thumb", server: "s")
+        library.items["mine"] = [artist]
+        library.lists["mine"] = PlexampLibraryList(state: .ready, entries: [.init(title: "Cult")], current: 0)
+        library.drawn = ["mine": 0..<1]
+        var content = PlexampSkinContent()
+        let cover = try XCTUnwrap(try XCTUnwrap(CGContext.premultipliedSRGB(width: 2, height: 2)).makeImage())
+        library.show(&content) { $0.title == "B" ? cover : nil }
+        XCTAssertTrue(content.lists["mine"]?.entries[0].cover === cover)
+    }
+
+    /// A settled trail over a row keeps its picture: the artist's picture that arrives after it settled is drawn, not the cover it held.
+    func testASettledTrailShowsAnArtistPictureThatArrivesLater() throws {
+        let row = #"{ "type": "feedback", "settle": 1, "style": { "width": 400, "height": 400 }, "children": [{ "type": "art", "image": "itemArtist", "style": { "width": 400, "height": 400 } }] }"#
+        let stage = try stage(#"{ "type": "repeat", "of": "lists.all", "count": 1, "item": \#(row) }"#, albums: 1)
+        func plain(_ color: NSColor) throws -> CGImage {
+            let c = try XCTUnwrap(CGContext.premultipliedSRGB(width: 20, height: 20))
+            c.setFillColor(color.cgColor)
+            c.fill(CGRect(x: 0, y: 0, width: 20, height: 20))
+            return try XCTUnwrap(c.makeImage())
+        }
+        func centre() throws -> [Int] {
+            let image = try XCTUnwrap(stage.frame(window: CGSize(width: 400, height: 400), pixelRatio: 1))
+            let c = try XCTUnwrap(NSBitmapImageRep(cgImage: image).colorAt(x: 200, y: 200))
+            return [c.redComponent, c.blueComponent].map { Int(($0 * 255).rounded()) }
+        }
+        stage.content.lists["all"]?.entries[0].cover = try plain(NSColor(srgbRed: 0, green: 0, blue: 1, alpha: 1))
+        stage.machine.inputs["realDt"] = .float(1.0 / 60); stage.machine.inputs["dt"] = .float(1.0 / 60)
+        for t in [1.0, 2.0, 4.0] { stage.machine.inputs["realTime"] = .float(t); stage.machine.inputs["time"] = .float(t); _ = try centre() }
+        XCTAssertEqual(try centre(), [0, 255], "settled on the cover")
+        stage.content.lists["all"]?.entries[0].artistCover = try plain(NSColor(srgbRed: 1, green: 0, blue: 0, alpha: 1))
+        stage.machine.inputs["realTime"] = .float(5); stage.machine.inputs["time"] = .float(5)
+        XCTAssertEqual(try centre(), [255, 0], "the artist's picture once it has come")
+    }
+
+    /// The settle check reads an `art`'s picture as the `art` itself binds it: an expression on `self` that the trail's own
+    /// frame settles one way and the row's own frame draws another must not keep the trail on the cover.
+    func testASettledTrailChecksTheSameArtistPictureItDraws() throws {
+        let row = #"{ "type": "feedback", "settle": 1, "as": "row", "style": { "width": 400, "height": 400 }, "children": [{ "type": "art", "as": "pic", "image": "= self.as == \"row\" ? \"item\" : \"itemArtist\"", "style": { "width": 400, "height": 400 } }] }"#
+        let stage = try stage(#"{ "type": "repeat", "of": "lists.all", "count": 1, "item": \#(row) }"#, albums: 1)
+        func plain(_ color: NSColor) throws -> CGImage {
+            let c = try XCTUnwrap(CGContext.premultipliedSRGB(width: 20, height: 20))
+            c.setFillColor(color.cgColor)
+            c.fill(CGRect(x: 0, y: 0, width: 20, height: 20))
+            return try XCTUnwrap(c.makeImage())
+        }
+        func centre() throws -> [Int] {
+            let image = try XCTUnwrap(stage.frame(window: CGSize(width: 400, height: 400), pixelRatio: 1))
+            let c = try XCTUnwrap(NSBitmapImageRep(cgImage: image).colorAt(x: 200, y: 200))
+            return [c.redComponent, c.blueComponent].map { Int(($0 * 255).rounded()) }
+        }
+        stage.content.lists["all"]?.entries[0].cover = try plain(NSColor(srgbRed: 0, green: 0, blue: 1, alpha: 1))
+        stage.machine.inputs["realDt"] = .float(1.0 / 60); stage.machine.inputs["dt"] = .float(1.0 / 60)
+        for t in [1.0, 2.0, 4.0] { stage.machine.inputs["realTime"] = .float(t); stage.machine.inputs["time"] = .float(t); _ = try centre() }
+        XCTAssertEqual(try centre(), [0, 255], "settled on the cover, which an artist's picture with none yet falls back to")
+        stage.content.lists["all"]?.entries[0].artistCover = try plain(NSColor(srgbRed: 1, green: 0, blue: 0, alpha: 1))
+        stage.machine.inputs["realTime"] = .float(5); stage.machine.inputs["time"] = .float(5)
+        XCTAssertEqual(try centre(), [255, 0], "the artist's picture once it has come")
+    }
+
     func testTheWindowIsToldWhatIsDrawnAndWhatIsBrowsed() throws {
         let list = #"{ "type": "repeat", "of": "lists.all", "count": 10, "item": { "type": "box", "style": { "height": 10 } } }"#
         let plain = try stage(list, albums: 500)

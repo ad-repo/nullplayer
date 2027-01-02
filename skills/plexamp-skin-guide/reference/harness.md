@@ -342,7 +342,8 @@ The probe skins are in `scripts/probes/`: fixed 100-point boxes on flat colours,
 `PLEXAMP_ORACLE_CORPUS=<that folder> oracle_capture.sh <outdir> probea probeb`, and rendered headless the same
 way (`PLEXAMP_ORACLE_CORPUS=… swift test --filter PlexampOracleRenderTests`) for a box-by-box comparison.
 What the later ones measured: `text-width` (tracking, `scroll`, `glyphs`), `shadow` and `knobs` (which nodes fall with their shadow, and a dial's wheel),
-`knob-sizes` (a knob's drag), `axis` (a swipe over a list), `scroll-bars` (Plexamp's own bars) `list-sorts` (twelve lists and what order each comes in) and `related` (the Related tab's lists and their lengths; play a Plex song in both).
+`knob-sizes` (a knob's drag), `axis` (a swipe over a list), `scroll-bars` (Plexamp's own bars) `list-sorts` (twelve lists and what order each comes in) `related` (the Related tab's lists and their lengths; play a Plex song in both)
+and `artists` (the pictures of the playing artist, of a list's artists and of related songs' artists).
 `ax_buttons.swift` lists the buttons VoiceOver sees in NullPlayer's own window and presses one by its label.
 `plexamp_click.swift` presses, drags and scrolls (`<x> <y> scroll <dy> [dx]`; a drag in 20 moves, or `PACLICK_STEPS`, which repeats a scroll too) in them, and
 `oracle_ink.py <skin.json> <capture>` gives where each cell of `l35-nodes` or `l35-fixes` is drawn in a capture.

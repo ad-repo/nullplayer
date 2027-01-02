@@ -8,7 +8,9 @@ final class PlexampSkinStage {
     let skin: PlexampSkin
     let renderer: PlexampRenderer
     var content = PlexampSkinContent() {
-        didSet { if content.cover !== oldValue.cover { applyPalette(of: content.cover) } }
+        didSet {
+            if content.cover !== oldValue.cover || content.artistCover !== oldValue.artistCover { applyPalette(of: content.cover, artist: content.artistCover) }
+        }
     }
     /// Window points per skin point before the skin's scale rules: 1 in the harness, the desktop's 0.8 in
     /// the window (`PlexampSkinMetrics.compute`).
@@ -69,17 +71,18 @@ final class PlexampSkinStage {
 
     var machine: PlexampMachine { skin.machine }
 
-    /// Gives the program the colours of `cover`, whether or not the content draws it (`PlexampSkinPalette` reads a skin by
+    /// Gives the program the colours of `cover` and of the `artist`'s picture, the cover's without one, whether or not the content draws it (`PlexampSkinPalette` reads a skin by
     /// the first without the second).
-    func applyPalette(of cover: CGImage?) {
+    func applyPalette(of cover: CGImage?, artist: CGImage? = nil) {
         machine.cover = PlexampCoverSampler(cover)
         let palette = PlexampArtPalette.compute(cover)
         for (i, c) in palette.colors.enumerated() { machine.inputs["art\(i)"] = .color(c) }
         machine.inputs["artAccent"] = .color(palette.accent)
         machine.inputs["artAspect"] = .float(palette.aspect)
-        for i in 0..<4 { machine.inputs["artist\(i)"] = machine.inputs["art\(i)"] }
-        machine.inputs["artistAccent"] = .color(palette.accent)
-        machine.inputs["artistAspect"] = .float(palette.aspect)
+        let theirs = artist.map { PlexampArtPalette.compute($0) } ?? palette
+        for (i, c) in theirs.colors.enumerated() { machine.inputs["artist\(i)"] = .color(c) }
+        machine.inputs["artistAccent"] = .color(theirs.accent)
+        machine.inputs["artistAspect"] = .float(theirs.aspect)
     }
 
     func variant(for layoutSize: CGSize) -> PlexampTreeVariant {
