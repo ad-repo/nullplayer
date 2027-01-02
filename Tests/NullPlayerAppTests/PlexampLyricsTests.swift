@@ -119,6 +119,26 @@ final class PlexampLyricsTests: XCTestCase {
         XCTAssertEqual(try draw(stage(off, at: 0)).first?.frame.midY, 100)
     }
 
+    /// `order: "reversed"` lays a held list out from its last line up, the line being sung still at its anchor (measured in
+    /// Plexamp 5.1.0-beta.6).
+    func testAReversedListHoldsItsLineWithTheNextOnesAbove() throws {
+        func lines(_ keys: String) throws -> [Int: CGFloat] {
+            let list = #"{ "type": "repeat", "of": "lyrics", "order": "reversed", "anchor": 0.5, "animate": false, \#(keys) "style": { "flex": 1 }, \#(Self.row) }"#
+            return Dictionary(uniqueKeysWithValues: try draw(stage(list, at: 27)).map { ($0.lyric?.index ?? -1, $0.frame.midY) })
+        }
+        XCTAssertEqual(try lines(#""from": -1, "count": 3,"#), [5: 100, 4: 200, 3: 300])
+        XCTAssertEqual(try lines(#""from": 0,"#), [8: -200, 7: -100, 6: 0, 5: 100, 4: 200])
+        XCTAssertEqual(try lines(""), [8: 50, 7: 150, 6: 250, 5: 350], "without the line being sung it begins with its first row, the song's last line")
+    }
+
+    func testAReversedListScrollsTheWayItIsDragged() throws {
+        let list = #"{ "type": "repeat", "of": "lyrics", "order": "reversed", "browse": true, "animate": false, "from": "start", "style": { "flex": 1 }, \#(Self.row) }"#
+        let stage = try stage(list, at: 27)
+        XCTAssertEqual(try draw(stage).first { $0.lyric?.index == 4 }?.frame.midY, 200)
+        stage.browse(try XCTUnwrap(stage.lastScene).root.children[0], by: 150)
+        XCTAssertEqual(try draw(stage).first { $0.lyric?.index == 4 }?.frame.midY, 350)
+    }
+
     func testAScrolledListStaysUntilFourSecondsAfter() throws {
         let list = #"{ "type": "repeat", "of": "lyrics", "browse": true, "animate": false, "from": -1, "count": 3, "style": { "flex": 1 }, \#(Self.row) }"#
         let stage = try stage(list, at: 27)

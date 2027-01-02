@@ -27,6 +27,8 @@ extension PlexampNode {
     var holdsLyrics: Bool { listsLyrics && (properties["anchor"] != nil || browsesLyrics || (properties["ends"] != nil && !isOff("ends"))) }
     /// Written `false`, which a 0 isn't.
     func isOff(_ key: String) -> Bool { (properties[key] as? NSNumber).map { CFGetTypeID($0) == CFBooleanGetTypeID() && !$0.boolValue } ?? false }
+    /// `order`: the last entry first.
+    var isReversed: Bool { properties["order"] as? String == "reversed" }
     var browsesLyrics: Bool { listsLyrics && properties["browse"] as? Bool == true }
 }
 
@@ -38,17 +40,19 @@ extension PlexampScene {
         let (entries, _) = moment.list(of)
         let drawn = Self.lyricPlaces(node, moment, machine: skin.machine)
         // A list that holds its line lays out every entry, to know how tall those before it are; its records count those drawn.
-        let laid = node.holdsLyrics ? Array(entries.indices) : drawn
+        let laid = node.holdsLyrics ? Self.inOrder(node, entries.indices) : drawn
         return laid.map { i in
             (moment.record(i, of: of, drawnAt: drawn.firstIndex(of: i) ?? i, count: drawn.count),
              PlexampLyricEntry(index: i, isWord: of == "words", line: entries[i], isBrowsed: node.browsesLyrics, track: moment.track))
         }
     }
 
+    private static func inOrder(_ node: PlexampNode, _ all: Range<Int>) -> [Int] { node.isReversed ? all.reversed() : Array(all) }
+
     /// The lines or words a list shows: as a queue's (`places`), and all of them while the listener scrolls it.
     static func lyricPlaces(_ node: PlexampNode, _ moment: PlexampLyricsMoment, machine: PlexampMachine) -> [Int] {
         let (entries, current) = moment.list(node.properties["of"] as? String ?? "lyrics")
-        if node.browsesLyrics, machine.inputs["browsing"].truth { return Array(entries.indices) }
+        if node.browsesLyrics, machine.inputs["browsing"].truth { return inOrder(node, entries.indices) }
         return places(node, current: current, within: entries.indices, machine: machine)
     }
 

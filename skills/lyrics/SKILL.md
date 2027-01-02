@@ -112,3 +112,8 @@ did: `Lyrics: LRCLIB get|search answered <status>`, `Lyrics: server lookup faile
 that answers with no lyrics logs nothing). Server tracks with lyrics on the LAN servers: Radiohead
 – Karma Police (*Interactive*) on Jellyfin, Subsonic and Emby; on Plex, AC/DC – Hells Bells (*Back in
 Black*, timed) or most of AC/DC and Accept, never Radiohead.
+
+Plex's Drumless library also has six songs made for this, by "NullPlayer Test Band": *Timed by the Line*, *Timed by the
+Word*, *Plain Text Lyrics*, *Both Lyric Files*, *No Lyrics at All* and *Awkward Lines* (a very long line, a long silence,
+repeats, Japanese, symbols). `make.py` beside them in `~/Music/NullPlayer Lyrics Test` makes them, a word to every 0.6 s from
+9.6 s. Plex reads a `.lrc` or `.txt` named as the song beside it, and keeps its word stamps (2027-01-01).
