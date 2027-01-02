@@ -50,6 +50,8 @@ final class PlexampSkinLibrary {
     var covered: [String: Range<Int>] = [:]
     /// Whether the worn skin shows what the Related tab finds (`PlexampSkin.readsRecommendations`): for no other is the server asked.
     var readsRecommendations = false
+    /// Whether it shows the artists' pictures of entries (`PlexampSkin.readsArtistPicture`).
+    var readsArtistPicture = false
     /// Finds a song's recommendations (`findRecommendations`); a test puts another in.
     var findRecommendations: @MainActor (Track) async throws -> Recommendations = PlexampSkinLibrary.find
     /// The song the recommendations are for, and their lookup, which a failed one tries again after `recommendationRetryAt`.
@@ -278,9 +280,9 @@ final class PlexampSkinLibrary {
         content.hasLibrary = hasLibrary
         inView = []
         if let last = lastPicked {
-            content.picked = (picks.count, picks.last?.item.kind.rawValue ?? 0, last.track.flatMap(cover))
+            content.picked = (picks.count, picks.last?.item.kind.rawValue ?? 0, last.pictures.reduce(nil as CGImage?) { $0 ?? cover($1) })
             content.fields.merge(["pickedTitle": last.title, "pickedArtist": last.artist, "pickedYear": last.year.map(String.init) ?? ""]) { $1 }
-            if let track = last.track { inView.append(track) }
+            inView += last.pictures
         }
         for name in lists.keys {
             let id = picks.first { $0.list == name }?.item.id
@@ -288,14 +290,22 @@ final class PlexampSkinLibrary {
         }
         for (name, held) in items where asked.contains(name) || PlexampNode.isRecommendation(name) {
             let rows = (drawn[name] ?? 0..<0).clamped(to: 0..<held.count)
-            for i in covered[name] ?? 0..<0 where !rows.contains(i) { lists[name]?.entries[i].cover = nil }
+            for i in covered[name] ?? 0..<0 where !rows.contains(i) {
+                lists[name]?.entries[i].cover = nil
+                lists[name]?.entries[i].artistCover = nil
+            }
             covered[name] = rows
             for i in rows {
-                guard let track = held[i].track else { continue }
-                inView.append(track)
-                let image = cover(track)
+                let pictures = held[i].pictures
+                guard !pictures.isEmpty else { continue }
+                inView += pictures
+                let image = pictures.reduce(nil as CGImage?) { $0 ?? cover($1) }
                 // Only when it changes: the drawn frame holds the list, so a write copies it.
                 if lists[name]?.entries[i].cover !== image { lists[name]?.entries[i].cover = image }
+                guard readsArtistPicture, let artist = held[i].artistTrack else { continue }
+                inView.append(artist)
+                let picture = cover(artist)
+                if lists[name]?.entries[i].artistCover !== picture { lists[name]?.entries[i].artistCover = picture }
             }
         }
         content.lists = lists

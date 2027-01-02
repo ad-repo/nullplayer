@@ -249,6 +249,7 @@ final class PlexampControlTests: XCTestCase {
             stage.content.cover = PlexampFixture.cover
             for (name, value) in [("realTime", t), ("changed", changed)] { stage.machine.inputs[name] = .float(value) }
             stage.machine.inputs["artCurrent"] = .bool(current)
+            stage.machine.inputs["artistArtCurrent"] = .bool(current)
             return try red(stage.frame(window: CGSize(width: 40, height: 40), pixelRatio: 1), 10, 10)
         }
         XCTAssertEqual(try frame(1, changed: 1, current: false), 0)

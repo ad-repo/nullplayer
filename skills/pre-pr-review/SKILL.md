@@ -43,7 +43,8 @@ already made and talks itself out of the findings. Run it in a fresh agent with 
 writing the change: in Claude Code, a new subagent (not a fork, which inherits the conversation) or
 a new session; with another tool, a new chat.
 
-Give it only the `thermo-nuclear-code-quality-review` skill and the scope: the whole branch against
+Give it only the `thermo-nuclear-code-quality-review` skill (and `user-writing`, if the branch changes
+`CHANGELOG.md` or `README.md`) and the scope: the whole branch against
 `origin/main` (`git fetch origin` first, never local `main`), plus uncommitted changes. Give no
 account of what the change does or why it was built that way. It reviews only and changes nothing.
 
@@ -110,9 +111,8 @@ are taken from `CHANGELOG.md`, so a feature missing there is missing from its re
    `## Unreleased` above that release if there is none, and move any entry already written under a
    stale heading into it. Group skin fixes under that family's `####` heading, and use another section
    only if the user names it.
-4. **Word it.** Write one short sentence saying what the user can do or see now, with the issue number.
-   - No lists of skins, no before-and-after, no detail the issue already has.
-   - If an entry there already covers it, add the issue number to that entry instead of a new bullet.
+4. **Word it** as the `user-writing` skill says, do its self-edit, and run `scripts/check_changelog.py`,
+   which must pass. A README change gets the same self-edit.
 5. **Record it in the PR description**: the entry's wording, or that the user said none is needed.
 
 If a later fix, a CodeRabbit round's included, changes what the entry describes, update the entry in

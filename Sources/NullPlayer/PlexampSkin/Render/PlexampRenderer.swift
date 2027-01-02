@@ -665,15 +665,15 @@ final class PlexampRenderer {
         }
     }
 
-    /// The node's shader drawn over `frame`, its picture at the device's pixels (`atDensity`: at the node's
-    /// `density`, as a `feedback` keeps its frames). `extra` are textures of the frame's own (a `post`'s
+    /// The node's shader drawn over `frame`, its picture at the device's pixels (`atDensity`: at that density, as a
+    /// `feedback` keeps its frames). `extra` are textures of the frame's own (a `post`'s
     /// `content`, a `feedback`'s `previous`), which change every frame, so a shader given any is never cached.
     func shaderImage(_ n: PlexampSceneNode, frame: CGRect, image: CGImage?, _ dc: PlexampDrawContext,
-                     extra: [String: PlexampShaderRuntime.Input] = [:], atDensity: Bool = false) -> CGImage? {
+                     extra: [String: PlexampShaderRuntime.Input] = [:], atDensity: Double? = nil) -> CGImage? {
         guard let shaders, let compiled = compiledShader(n) else { return nil }
-        let density = density(n, dc)
+        let density = atDensity ?? density(n, dc)
         let pixels = CGSize(width: (frame.width * density).rounded(.up), height: (frame.height * density).rounded(.up))
-        let output = atDensity ? pixels : CGSize(width: (frame.width * dc.pixelScale).rounded(.up), height: (frame.height * dc.pixelScale).rounded(.up))
+        let output = atDensity != nil ? pixels : CGSize(width: (frame.width * dc.pixelScale).rounded(.up), height: (frame.height * dc.pixelScale).rounded(.up))
         var inputs: [String: PlexampShaderRuntime.Input] = [:]
         for texture in compiled.shader.textures {
             if let given = extra[texture] {
@@ -759,9 +759,10 @@ final class PlexampRenderer {
     func artImage(_ n: PlexampSceneNode) -> CGImage? {
         let key = n.node.value("image", machine: machine)?.text ?? "cover"
         switch key {
-        case "cover", "", "artist": return content.cover
-        case "item", "itemArtist":
-            return content.cover(of: n.source)
+        case "cover", "": return content.cover
+        case "artist": return content.artistPicture
+        case "item": return content.cover(of: n.source)
+        case "itemArtist": return content.artistPicture(of: n.source)
         case "picked": return content.picked.cover
         case "source", "addedBy", "roomHost", "partyQr": return nil
         default:

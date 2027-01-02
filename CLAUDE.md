@@ -50,6 +50,7 @@ Technical documentation lives in `skills/`. Read the owning skill before changin
 - `testing`: UI test workflows; `non-retina-fixes`: 1x display fixes; `local-library`: SQLite and scanning; `cli`: headless mode; `nullplayer-release`: cutting a release
 - `skin-screenshots`: per-skin main-window captures across all skin systems, and slideshow GIFs
 - `window-census`: every sub-window's default size and position, per skin or across the corpus
+- `user-writing`: how to write `CHANGELOG.md`, `README.md` and release notes, with the self-edit before committing
 - `thermo-nuclear-code-quality-review`: the strict maintainability lens every code review uses
 - `pre-pr-review`: the procedure before every PR — the fresh-agent review, who decides the findings, testing the fixes, the PR's Code quality review section — then the CodeRabbit rounds and the merge; it asks HIL or full automation first
 - `merge-qualification`: the behaviour pass before a merge into main — build, sweeps, a UI flow per family, the less often run checks, and every finding checked against `tasks/`
@@ -132,6 +133,7 @@ For UI or playback work, in addition to `swift test`, manually exercise local an
   families and what changes for each, then wait.
 - Skin sprites use a top-left origin; macOS uses bottom-left. See `ui-guide`.
 - Slicing `Data` preserves original indices; always use `data.startIndex`.
+- Before changing `CHANGELOG.md`, `README.md` or release notes, read `user-writing` and do its self-edit.
 - Put new subsystem details in the owning skill, never here.
 - For a defect that only reproduces on screen, read `live-ui-testing` before diagnosing, and
   `winamp-modern-skin-guide/reference/harness.md` § *Debugging a live defect* — the reference

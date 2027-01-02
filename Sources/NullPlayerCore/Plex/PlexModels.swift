@@ -259,6 +259,7 @@ public struct PlexTrack: Identifiable, Equatable {
     public var viewCount: Int? = nil   // Times played
     public var lastViewedAt: Date? = nil
     public var titleSort: String? = nil  // The server's own place for the title, only when it isn't the title
+    public var grandparentThumb: String? = nil  // Artist's picture
 
     public init(
         id: String,
@@ -891,6 +892,7 @@ public struct PlexMetadataDTO: Decodable {
     public let grandparentTitle: String?
     public let parentKey: String?
     public let grandparentKey: String?
+    public let grandparentThumb: String?
     public let summary: String?
     public let index: Int?
     public let parentIndex: Int?
@@ -951,7 +953,7 @@ public struct PlexMetadataDTO: Decodable {
     
     enum CodingKeys: String, CodingKey {
         case ratingKey, key, type, title, parentTitle, grandparentTitle
-        case parentKey, grandparentKey, summary, index, parentIndex
+        case parentKey, grandparentKey, grandparentThumb, summary, index, parentIndex
         case year, thumb, art, duration, addedAt, updatedAt
         case originallyAvailableAt, leafCount, childCount, albumCount
         case media = "Media"
@@ -1029,6 +1031,7 @@ public struct PlexMetadataDTO: Decodable {
         track.viewCount = viewCount
         track.lastViewedAt = lastViewedAt.map { Date(timeIntervalSince1970: TimeInterval($0)) }
         track.titleSort = titleSort
+        track.grandparentThumb = grandparentThumb
         return track
     }
     

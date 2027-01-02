@@ -91,7 +91,15 @@ demos carry none.
   are missing from our copies, and were from the oracle's too, so its captures of them are as empty. The log lists them
   (`PlexampSkin: '…' has problems:`); the skin is worn without them.
 - **A scrolling box its parents don't grow** (Lava's and Liquid's `flex: 1` box in a box without one) still
-  shows its rows: Plexamp runs the list to the column's foot, inside its padding, where Yoga alone lays it out empty.
+  shows its rows: Plexamp runs the list to the column's foot, inside its padding, where Yoga alone lays it out empty. One as tall as
+  its rows (no `flex`: Canon, Flow, Vinyl, 19 in all) ends there too, or it has nothing to scroll (`testEverySkinsColumnScrolls`).
+- **Beside its queue the player's backdrop is the window's** (`PlexampScene.takeBackdrop`): its root's ground and each layer that covers it are
+  laid out for the whole window, once, and drawn in their turn among the player's nodes, so a layer after the controls (Phosphor's scanlines)
+  lies over them and under the queue's rows. Their `as` is published where they are drawn. Not with `queueBackdrop: own`.
+- **`scale.fit` fits under the title band**, and `"safe": true` isn't one of its values (`both`, `top`, `bottom`) and pads nothing: GBA SP writes
+  both, and is centred in the whole window.
+- **`persist` on a `feedback`** (Marble, Dusk, Washi, Phonautograph, Etch A Sketch; no document says it) keeps its last frame, stretched,
+  through a resize. One that crosses into the other layout (500 points, or landscape) starts afresh: its node is another.
 - **`bleed`** (`PlexampRenderer.growing`): marked on the root it is the root's own fill alone, so Bleeding Edge, which marks
   nothing else, shows its dark tint in the gap. 21 skins mark none (Flow, Vinyl, Lava) and have their first covering layers grown;
   until 2026-12-30 they showed black. `testAPulledSkinLeavesNoBlackBar` pulls the corpus.
@@ -125,9 +133,10 @@ demos carry none.
   - `{=item.year}` is 0 and `{item.year}` nothing for an album without one.
   - The whole library is fetched once per source, and again 2 s after the local one or Plex's last changed. A browsed list lays out the rows in view alone, all as tall as the first; its covers go as they leave it.
 - **Artists, songs, genres, picks and screens** (`PlexampLibraryItem.swift`, `PlexampSkinLibrary+Places.swift`, `l38-places.json`), each step clicked in 5.1.0-beta.6:
-  - Artists are made from the albums, so an artist with no album isn't there, and an artist's picture is an album's cover. Songs are
+  - Artists are made from the albums, so an artist with no album isn't there, and an artist's picture is an album's cover; Plex's are the
+    server's own, pictures and all (`probes/artists.json`), with a cover for one without, where Plexamp shows nothing. Songs are
     fetched with the album or artist they are of, 200 or so; a library's are its first 200, or when browsed a Plex library's first 5,000 and 5,000 more as the listener comes within 500 of their end (`readOn`; a random order stays at those 5,000, and a folder's browsed list is all of them); `length` is
-    the library's own total either way. Plex's artists are the server's list, in its order.
+    the library's own total either way. Plex's artists come in the server's order.
   - Styles, moods and several genres an album are Plex's (`PlexServerClient+Tags`), each asked for its albums as it is picked. Another source has genres alone,
     one an album, and only Plex and the local library have a list of every song; the rest read `state` 3.
   - Another entry picked of a list already gone into takes the place of that pick and of all since. Back gives the words, the cover and the
