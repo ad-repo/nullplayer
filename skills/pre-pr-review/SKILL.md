@@ -101,7 +101,7 @@ are taken from `CHANGELOG.md`, so a feature missing there is missing from its re
    wording, or the entry already there: add it, change it, or no entry. Suggest no entry for a change
    users can't notice (tests, a refactor, agent docs), but the user decides. In full automation use the
    answer from § 0 and don't ask again.
-3. **Write it under `## Unreleased`**, in `### New features` or `### Fixes and improvements`, the two
+3. **Place it under `## Unreleased`**, in `### New features` or `### Fixes and improvements`, the two
    headings that section uses. First run `git show origin/main:CHANGELOG.md | grep -m1 '^## '`. If main's
    top section is a released version, main has stamped its Unreleased, so merge `origin/main` in before
    writing, as its own commit separate from the review fixes, even if the branch already has an
@@ -109,10 +109,11 @@ are taken from `CHANGELOG.md`, so a feature missing there is missing from its re
    `CHANGELOG.md` changes), so commit it first, merge, then move it under `## Unreleased`. Then add
    `## Unreleased` above that release if there is none, and move any entry already written under a
    stale heading into it. Group skin fixes under that family's `####` heading, and use another section
-   only if the user names it. Write one short sentence saying what the user can do or see now, with the
-   issue number: no lists of skins, no before-and-after, no detail the issue already has. If an entry
-   there already covers it, add the issue number to that entry instead.
-4. **Record it in the PR description**: the entry's wording, or that the user said none is needed.
+   only if the user names it.
+4. **Word it.** Write one short sentence saying what the user can do or see now, with the issue number.
+   - No lists of skins, no before-and-after, no detail the issue already has.
+   - If an entry there already covers it, add the issue number to that entry instead of a new bullet.
+5. **Record it in the PR description**: the entry's wording, or that the user said none is needed.
 
 If a later fix, a CodeRabbit round's included, changes what the entry describes, update the entry in
 the same push.

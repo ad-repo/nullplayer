@@ -6,7 +6,6 @@
 
 - **Balloon Mode.** Turn your open windows into balloons that float up the screen: **Windows ▸ Window Toys**, or ⇧⌘B (#1359).
 - **Marble Mode games.** Shoot hoops or pop bubbles with your marbles. Press ⇧⌘G to start (#1367).
-- **Window Toys menu.** Marble, Balloon and Tamagotchi Mode are now in one place (#1359).
 - **Change Skin with Each Song.** Get a new skin whenever the song changes, from all your skins or just your favorites (#1364).
 
 #### Plexamp skins
@@ -20,6 +19,7 @@
 
 ### Fixes and improvements
 
+- Marble Mode and Tamagotchi Mode have moved to **Windows ▸ Window Toys** (#1359).
 - The skin you pick last is the one you get, even if you switch quickly (#1424).
 - The Spectrum Analyzer's vis_classic mode moves with the music again (#1363).
 - Single-key shortcuts such as Space, B and Z now work in Winamp Modern and Windows Media Player skins, and right after you change skins (#1360).
@@ -27,7 +27,7 @@
 
 #### Plexamp skins
 
-- Skins look much closer to the way they do in Plexamp (#1387, #1418).
+- Fonts, shadows and text placement now match Plexamp much more closely (#1387, #1418).
 - Animation and swiping are smoother (#1369, #1386).
 - Buttons, dials and draggable parts respond properly (#1389, #1390, #1418).
 - Long titles scroll instead of being cut off (#1392).
@@ -51,7 +51,7 @@
 #### AIMP skins
 
 - Windows open at a usable size and resize properly (#1352, #1377, #1382, #1384, #1404).
-- Text, clocks and labels stay where they belong (#1352, #1383, #1385, #1404).
+- Clocks, labels and titles no longer run over their frames or other text (#1352, #1383, #1385, #1404).
 - Time remaining shows its minus sign (#1404).
 - Clicking the text on a menu button opens its menu (#1379).
 - Fixed gaps in some skins, and one that wouldn't open (#1380, #1381, #1383).
