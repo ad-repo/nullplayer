@@ -7,6 +7,8 @@ struct PlexampSettleReading: Equatable {
         let frame: CGRect
         let words: String
         let entry: PlexampValue?
+        /// The picture an `art` draws: a row's artist's arrives after the row has settled, with nothing else to show it.
+        let picture: ObjectIdentifier?
     }
     let values: [PlexampValue]
     let parts: [Part]
@@ -22,7 +24,7 @@ extension PlexampRenderer {
         effects.settleNames[ObjectIdentifier(n.node)] = names
         var parts: [PlexampSettleReading.Part] = []
         func add(_ m: PlexampSceneNode) {
-            parts.append(.init(frame: m.frame, words: m.textWords, entry: m.entry))
+            parts.append(.init(frame: m.frame, words: m.textWords, entry: m.entry, picture: m.node.type == "art" ? artImage(m).map(ObjectIdentifier.init) : nil))
             m.children.forEach(add)
         }
         add(n)

@@ -280,9 +280,9 @@ final class PlexampSkinLibrary {
         content.hasLibrary = hasLibrary
         inView = []
         if let last = lastPicked {
-            content.picked = (picks.count, picks.last?.item.kind.rawValue ?? 0, last.picture.flatMap(cover))
+            content.picked = (picks.count, picks.last?.item.kind.rawValue ?? 0, last.pictures.reduce(nil as CGImage?) { $0 ?? cover($1) })
             content.fields.merge(["pickedTitle": last.title, "pickedArtist": last.artist, "pickedYear": last.year.map(String.init) ?? ""]) { $1 }
-            if let track = last.picture { inView.append(track) }
+            inView += last.pictures
         }
         for name in lists.keys {
             let id = picks.first { $0.list == name }?.item.id
@@ -296,9 +296,10 @@ final class PlexampSkinLibrary {
             }
             covered[name] = rows
             for i in rows {
-                guard let track = held[i].picture else { continue }
-                inView.append(track)
-                let image = cover(track)
+                let pictures = held[i].pictures
+                guard !pictures.isEmpty else { continue }
+                inView += pictures
+                let image = pictures.reduce(nil as CGImage?) { $0 ?? cover($1) }
                 // Only when it changes: the drawn frame holds the list, so a write copies it.
                 if lists[name]?.entries[i].cover !== image { lists[name]?.entries[i].cover = image }
                 guard readsArtistPicture, let artist = held[i].artistTrack else { continue }
