@@ -74,6 +74,9 @@ draws the last drawer in all four measured (8C8-HQ, Danzig, skreen, `_cut_in11`)
   `MISC_DRAWER_POS`; Sonique reads it only when `DRAWER_POS` is absent (Trigun, Danzig).
 - **`MISC_DRAWER_POS` of 0,0 is unwritten**: Barrels and winson99 write it and the oracle draws their
   drawers at 29,229. One zero is honoured (QTOSX's 0,230, blou_aple's `DRAWER_POS` 499,0).
+- **A drawer that never meets the console, open or closed, is left out** of the outline and the window,
+  unlike the oracle, which draws it (decision record Amendment 8): shockwave, Spider-[X], skin, sonthr
+  and blou_aple.
 - A skin with no `/rgn/nav/drawer` gets the default skin's drawer at 29,229, and one with no frame
   the default skin's frame. Sonique's default small frame is the one Pino, Splash and dm-candella
   carry.
@@ -203,6 +206,30 @@ headings (11 pt, letter-spaced) at x 206 on 38 and 110, 8 px left of Sonique's 2
 fits 496 of 516 skins' displays; links (9 pt, letter-spaced) at x 210, 11 px apart from 51 and 124; the version at x 191 on 209. Off the menu screen a back ball sits 12 px left
 of the other five and returns to it (Sonique's playlist, visual mode, audio controls and search
 screens show it).
+
+## The audio enhancement screen
+
+Sonique's screen 6, which *audio controls* opens, measured on k2, shockwave, metrobin, Trigun and BlueEyes
+(real Sonique 1.96 under Wine, 2027-01-01; `SoniqueSkinScene.AudioScreen` holds every position). The title and
+the graph hang from the display's top-left, the rest stands on its bottom.
+
+| Part | Colour |
+|---|---|
+| the title (Tahoma Bold 15, set a pixel tight) and the double line round it and down the left | `SystemColor_2` |
+| the graph: 20 lines 13 px apart and 100 px tall, one per slider, and its middle line; the labels and the arrows | `SystemColor_3` |
+| the curve, the boxes and the preset's name | `SystemColor_1` |
+| the presets' tab; its edge, whose line runs on across the display; the name's slot | `SystemBkColor_1`; `BorderColor`; `SystemBkColor_2` |
+
+A pure black tab or edge is not drawn: with an edge and a black tab the display shows through inside the outline
+(wireframe, FoxElayD, ChromeTech). The slot is always painted, black too (BlueEyes). The parts slide in, the graph
+from the right over two or three seconds, slower in some skins, and stop at the same place in every skin: the graph
+at 25 px from the display's left. Wait for it before measuring. 518 of 531 displays show all 20 lines there and the other 13 at
+least 17. Checked side by side in 42 skins.
+
+The curve is a cubic through the values whose slope at each is that of the line between its two neighbours
+(Catmull-Rom), held to the graph; ours is within 1.5 px of Sonique's on a smooth curve and 3 px on the steepest spikes.
+
+What NullPlayer leaves out and adds is in the decision record, Amendment 8.
 
 ## The navigator's drawer
 

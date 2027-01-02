@@ -26,6 +26,7 @@ extension SoniqueSkinPainter {
         picture()
         if scene.state.navScreen == .menu { menuScreen() }
         visualModePanel()
+        audioScreen()
         statusLine()
         litStates(navigator: true)
         let strip: SoniqueKnobStrip = skin.image(SoniqueKnobStrip.navVolume.image) != nil ? .navVolume : .volume

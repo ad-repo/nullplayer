@@ -546,7 +546,7 @@ Sonique 1.x skins are drawn in all three of Sonique's modes (the navigator, mid 
 2. **Load Skin...** installs an `.sgf` and switches to it.
 3. Pick an installed skin from **Skins > Sonique**, and a mode from **Skins > Sonique > Mode**; **Remove “name”...** deletes NullPlayer's copy and returns to the built-in skin.
 
-The navigator's menu screen opens NullPlayer's Playlist Editor, Library Browser and other windows. Its visual mode screen shows NullPlayer's effects, stepped with the up/down rocker, and its drawer is the equalizer.
+The navigator's menu screen opens NullPlayer's Playlist Editor, Library Browser and other windows. Its visual mode screen shows NullPlayer's effects, stepped with the up/down rocker. **audio controls** opens the equalizer as a curve you drag, along with the drawer's sliders in skins that have them.
 
 ### AIMP (`.acs5`, `.acs4`, `.acs3`, `.acs`)
 

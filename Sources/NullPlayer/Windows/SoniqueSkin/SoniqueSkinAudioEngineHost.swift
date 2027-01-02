@@ -34,7 +34,35 @@ enum SoniqueSkinAudioEngineHost {
         state.balance = Double(engine.balance / 2 + 0.5)
         state.pitch = log2(Double(engine.playbackSpeed)) / speedOctaves + 0.5
         state.eq = (0..<SoniqueSkinScene.eqSliders).map { Double(engine.getEQBand(band(forSlider: $0, engine)) / 24 + 0.5) }
+        state.eqEnabled = engine.isEQEnabled()
+        state.eqPreset = presetName(engine)
         return state
+    }
+
+    /// The preset the equaliser is set to. Matching one remaps every built-in preset, and a snapshot is taken
+    /// at each time update, so the last answer is kept until the equaliser changes (as AIMP's host does).
+    private static func presetName(_ engine: AudioEngine) -> String {
+        let curve = [engine.getPreamp()] + (0..<engine.eqConfiguration.bandCount).map(engine.getEQBand)
+        if let last = presetMemo, last.curve == curve { return last.name }
+        let name = engine.matchingEQPreset()?.name ?? "Custom"
+        presetMemo = (curve, name)
+        return name
+    }
+
+    private static var presetMemo: (curve: [Float], name: String)?
+
+    /// Sets the equaliser to the built-in preset `step` places along from the one it is set to, round the
+    /// ends; from a curve no preset makes, to the first or the last.
+    static func stepEQPreset(by step: Int, _ engine: AudioEngine) {
+        let presets = EQPreset.allPresets, current = engine.matchingEQPreset()
+        let index = current.flatMap { preset in presets.firstIndex { $0.id == preset.id } } ?? (step > 0 ? -1 : 0)
+        choose(presets[(index + step + presets.count) % presets.count], engine)
+    }
+
+    /// A preset picked is a preset heard: it turns the equaliser on, as in the other skin families.
+    static func choose(_ preset: EQPreset, _ engine: AudioEngine) {
+        preset.apply(to: engine)
+        engine.setEQEnabled(true)
     }
 
     /// A dial turned to `value` (0–1), as NullPlayer's control (decision record § *Control mapping*):
@@ -46,7 +74,7 @@ enum SoniqueSkinAudioEngineHost {
         case .volume: engine.volume = Float(v)
         case .shuttle:
             if let time = seekTime(for: v, duration: seekableDuration(engine)) { engine.seek(to: time) }
-        case .eqSlider(let slider): engine.setEQBand(band(forSlider: slider, engine), gain: Float((v - 0.5) * 24))
+        case .eqSlider(let slider), .eqPoint(let slider): engine.setEQBand(band(forSlider: slider, engine), gain: Float((v - 0.5) * 24))
         default: break
         }
     }

@@ -21,6 +21,9 @@ final class SoniqueSkinMainWindowController: NSWindowController, MainWindowProvi
     /// NullPlayer's own windows, coloured from the skin on screen (`SoniqueSkinPalette`).
     private(set) var surfaceStyle = unskinnedSurfaceStyle
     static let unskinnedSurfaceStyle = SoniqueSkinPalette.windowStyle(for: .defaultSkin)
+    /// Whether the sliders are seen on the skin's open drawer (`SoniqueSkin.drawsEqualizer`).
+    private var drawerShowsEqualizer = false
+    private var equalizerObserver: NSObjectProtocol?
     /// Small mode's blinkers, so a spectrum frame redraws only when they change.
     private var blinkersLit = false
 
@@ -56,8 +59,14 @@ final class SoniqueSkinMainWindowController: NSWindowController, MainWindowProvi
         }
         skinView.onMode = { [weak self] mode in self?.mode = mode }
         skinView.onOutlineChange = { [weak window] in window?.invalidateSkinShadowShape("drawer") }
+        // A preset, or the equaliser turned on or off, from anywhere: with nothing playing no other update comes.
+        equalizerObserver = NotificationCenter.default.addObserver(
+            forName: .eqChangedOutsideEqualizer, object: nil, queue: .main
+        ) { [weak self] _ in self?.refreshHostState() }
         reloadSelectedSkin()
     }
+
+    deinit { equalizerObserver.map(NotificationCenter.default.removeObserver) }
 
     required init?(coder: NSCoder) { nil }
 
@@ -103,6 +112,7 @@ final class SoniqueSkinMainWindowController: NSWindowController, MainWindowProvi
             NotificationCenter.default.post(name: .hostedSurfaceStyleDidChange, object: nil)
         }
         skinView.skin = skin
+        drawerShowsEqualizer = skin.drawsEqualizer
         fitWindow()
         refreshHostState()
     }
@@ -127,20 +137,57 @@ final class SoniqueSkinMainWindowController: NSWindowController, MainWindowProvi
         window.invalidateSkinShadowShape("fit")
     }
 
-    // MARK: - The drawer is the equaliser
+    // MARK: - The equaliser: the audio enhancement screen and the drawer
 
-    /// Whether the equaliser is on screen: the navigator with its drawer open.
-    var isEqualizerShowing: Bool { mode == .navigator && skinView.state.navDrawerOpen }
+    /// Whether the equaliser is on screen: in the navigator, its audio enhancement screen or an open
+    /// drawer with the sliders on it.
+    var isEqualizerShowing: Bool {
+        mode == .navigator && (skinView.state.navScreen == .audio || (skinView.state.navDrawerOpen && drawerShowsEqualizer))
+    }
 
-    /// NullPlayer's Equalizer request, answered with the drawer, which is this family's equaliser
-    /// (decision record § *Auxiliary-window policy*). A toggle goes to the navigator first; a show is
-    /// the restore path, which never changes the mode the user left.
+    /// NullPlayer's Equalizer request, answered with the audio enhancement screen and the drawer, which are
+    /// this family's equaliser (decision record § *Auxiliary-window policy*). A toggle goes to the
+    /// navigator first; a show is the restore path, which never changes the mode the user left.
     func revealEqualizer(toggle: Bool) {
         if toggle {
-            if isEqualizerShowing { skinView.state.navDrawerOpen = false; return }
+            if isEqualizerShowing {
+                var state = skinView.state
+                state.navDrawerOpen = false
+                if state.navScreen == .audio { state.navScreen = .menu }
+                skinView.state = state
+                return
+            }
             mode = .navigator
         }
-        if mode == .navigator { skinView.state.navDrawerOpen = true }
+        if mode == .navigator, !isEqualizerShowing { showAudioScreen() }
+    }
+
+    /// The screen, with the drawer slid out under it, as Sonique's audio controls shows them.
+    private func showAudioScreen() {
+        var state = skinView.state
+        state.navScreen = .audio
+        state.navDrawerOpen = true
+        skinView.state = state
+        refreshHostState()
+    }
+
+    /// To another screen of the display. Leaving the audio enhancement screen takes the drawer in with it, as
+    /// Sonique's back ball does.
+    private func leaveAudioScreen(for screen: SoniqueSkinNavScreen) {
+        var state = skinView.state
+        if state.navScreen == .audio { state.navDrawerOpen = false }
+        state.navScreen = screen
+        skinView.state = state
+    }
+
+    private func presetMenu(for engine: AudioEngine) -> NSMenu {
+        let menu = NSMenu(), current = engine.matchingEQPreset()?.id
+        for preset in EQPreset.allPresets {
+            let item = ClosureMenuItem(title: preset.name) { SoniqueSkinAudioEngineHost.choose(preset, engine) }
+            item.state = preset.id == current ? .on : .off
+            menu.addItem(item)
+        }
+        return menu
     }
 
     // MARK: - Controls
@@ -155,20 +202,25 @@ final class SoniqueSkinMainWindowController: NSWindowController, MainWindowProvi
         switch control {
         case .ball(.modeUp): mode = mode == .small ? .mid : .navigator
         case .ball(.modeUpTwice), .navButton: mode = .navigator
-        case .ball(.back): skinView.state.navScreen = .menu
+        case .ball(.back): leaveAudioScreen(for: .menu)
         case .vis, .menu(.visualMode):
             mode = .navigator
-            skinView.state.navScreen = .visualMode
+            leaveAudioScreen(for: .visualMode)
         case .songInfo, .menu(.playlist): WindowManager.shared.togglePlaylist()
         case .menu(.library): WindowManager.shared.toggleMediaLibrary()
         case .menu(.setup):
-            skinView.popUp(ContextMenuBuilder.buildMenu(includeOutputDevices: false, includeRepeatShuffle: false), under: .setup)
-        case .menu(.audio): skinView.state.navDrawerOpen = true
+            skinView.popUp(ContextMenuBuilder.buildMenu(includeOutputDevices: false, includeRepeatShuffle: false), under: control)
+        case .menu(.audio): showAudioScreen()
+        case .audio(.enabled): engine.setEQEnabled(!engine.isEQEnabled())
+        case .audio(.presets), .audio(.presetName): skinView.popUp(presetMenu(for: engine), under: control)
+        case .audio(.reset): EQPreset.flat.apply(to: engine)
+        case .audio(.previousPreset): SoniqueSkinAudioEngineHost.stepEQPreset(by: -1, engine)
+        case .audio(.nextPreset): SoniqueSkinAudioEngineHost.stepEQPreset(by: 1, engine)
         case .menu(.spectrum): WindowManager.shared.toggleSpectrum()
         case .menu(.peppyMeter): WindowManager.shared.togglePeppyMeter()
         case .menu(.art): WindowManager.shared.toggleArt()
         case .menu(.waveform): WindowManager.shared.toggleWaveform()
-        case .menu(.skins): skinView.popUp(ContextMenuBuilder.buildSoniqueSkinsMenu(), under: .skins)
+        case .menu(.skins): skinView.popUp(ContextMenuBuilder.buildSoniqueSkinsMenu(), under: control)
         case .menu(.history): WindowManager.shared.showLibraryHistory()
         case .menu(.about): (NSApp.delegate as? AppDelegate)?.showAbout()
         case .ball(.modeDown): mode = mode == .navigator ? .mid : .small
@@ -195,7 +247,7 @@ final class SoniqueSkinMainWindowController: NSWindowController, MainWindowProvi
                 playlist.page(by: step)
             }
         // The dials and the shuttle turn by dragging (`onDial`); the rings do nothing yet.
-        case .volume, .amp, .balance, .pitch, .eqSlider, .shuttle, .songRing, .listRing: break
+        case .volume, .amp, .balance, .pitch, .eqSlider, .eqPoint, .shuttle, .songRing, .listRing: break
         }
         refreshHostState()
     }
@@ -238,14 +290,14 @@ final class SoniqueSkinMainWindowController: NSWindowController, MainWindowProvi
     }
 }
 
-/// The navigator's drawer answers every Equalizer show and toggle in every skin, so NullPlayer's EQ
+/// The audio enhancement screen and the drawer answer every Equalizer show and toggle in every skin, so NullPlayer's EQ
 /// window never opens in this family. The playlist and the library stay NullPlayer's windows.
 extension SoniqueSkinMainWindowController: SkinSurfaceRouter {
     func drawsSurface(_ surface: SkinSurface) -> Bool { surface == .equalizer }
 
     func isShowingSurface(_ surface: SkinSurface) -> Bool { surface == .equalizer && isEqualizerShowing }
 
-    /// The drawer has no window of its own, so `restoredFrame` is ignored.
+    /// Neither has a window of its own, so `restoredFrame` is ignored.
     func revealSurface(_ surface: SkinSurface, toggle: Bool, restoredFrame: NSRect?) {
         guard surface == .equalizer else { return }
         revealEqualizer(toggle: toggle)

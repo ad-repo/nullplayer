@@ -166,10 +166,10 @@ final class SkinSurfaceRoutingTests: XCTestCase {
 
     // MARK: - Sonique
 
-    /// The navigator's drawer is the equaliser in every skin: a toggle goes to the navigator and opens
-    /// it, a second toggle closes it, and a show (the restore path) never changes the mode the user
+    /// The audio enhancement screen and the drawer are the equaliser in every skin: a toggle goes to the
+    /// navigator and opens them, a second toggle closes it, and a show (the restore path) never changes the mode the user
     /// left. The playlist and the library are NullPlayer's.
-    func testSoniqueRoutesTheEqualizerToTheNavigatorDrawer() throws {
+    func testSoniqueRoutesTheEqualizerToItsOwnScreen() throws {
         let saved = UserDefaults.standard.object(forKey: SoniqueSkinMainWindowController.modeKey)
         defer { UserDefaults.standard.set(saved, forKey: SoniqueSkinMainWindowController.modeKey) }
         let controller = SoniqueSkinMainWindowController()
@@ -191,5 +191,99 @@ final class SkinSurfaceRoutingTests: XCTestCase {
         router.revealSurface(.equalizer, toggle: true, restoredFrame: nil)
         XCTAssertFalse(router.isShowingSurface(.equalizer))
         XCTAssertFalse(router.deferUntilSkinLoads(.equalizer) { XCTFail("Sonique never defers") })
+    }
+
+    /// A skin whose drawer is a few pixels (shockwave's) still has the equaliser, on its screen, and
+    /// NullPlayer's window stays shut. Going back to the menu with the drawer left out counts as open only
+    /// where the sliders are seen on it.
+    func testASoniqueSkinWithoutADrawerHasTheEqualizerOnItsScreen() throws {
+        let saved = UserDefaults.standard.object(forKey: SoniqueSkinMainWindowController.modeKey)
+        defer { UserDefaults.standard.set(saved, forKey: SoniqueSkinMainWindowController.modeKey) }
+        let controller = SoniqueSkinMainWindowController()
+        defer { controller.prepareForUITeardown(); controller.window?.close() }
+        controller.skinLoad.cancel()
+        controller.mode = .navigator
+        let view = try XCTUnwrap(controller.window?.contentView as? SoniqueSkinMainView)
+        let tiny = try SoniqueSkinSceneTests.navigatorSkin(drawer: (0, 0, 15, 11))
+
+        for skin in [tiny, SoniqueSkin.defaultSkin] {
+            controller.present((skin, URL(fileURLWithPath: "/skin.sgf")), error: nil)
+            XCTAssertTrue(controller.drawsSurface(.equalizer))
+            XCTAssertFalse(controller.isEqualizerShowing)
+            view.onCommand?(.menu(.audio))
+            XCTAssertEqual(view.state.navScreen, .audio)
+            XCTAssertTrue(view.state.navDrawerOpen)
+            XCTAssertTrue(controller.isEqualizerShowing)
+
+            view.onCommand?(.ball(.back))
+            XCTAssertEqual(view.state.navScreen, .menu)
+            XCTAssertFalse(view.state.navDrawerOpen, "the drawer goes in with the screen")
+            view.onCommand?(.menu(.audio))
+            controller.mode = .mid
+            view.onCommand?(.vis)
+            XCTAssertEqual(view.state.navScreen, .visualMode)
+            XCTAssertFalse(view.state.navDrawerOpen)
+            view.onCommand?(.ball(.back))
+            controller.revealEqualizer(toggle: true)
+            XCTAssertEqual(view.state.navScreen, .audio)
+            // The drawer's own tab moves the drawer alone.
+            view.onCommand?(.drawerTab)
+            XCTAssertEqual(view.state.navScreen, .audio)
+            XCTAssertFalse(view.state.navDrawerOpen)
+            controller.revealEqualizer(toggle: true)
+            XCTAssertFalse(controller.isEqualizerShowing)
+            XCTAssertEqual(view.state.navScreen, .menu)
+            XCTAssertFalse(view.state.navDrawerOpen)
+        }
+
+        // A show with the drawer already out, and closing it, leave another screen up.
+        view.state.navScreen = .visualMode
+        view.state.navDrawerOpen = true
+        controller.revealEqualizer(toggle: false)
+        XCTAssertEqual(view.state.navScreen, .visualMode)
+        controller.revealEqualizer(toggle: true)
+        XCTAssertEqual(view.state.navScreen, .visualMode)
+        XCTAssertFalse(view.state.navDrawerOpen)
+    }
+
+    /// With nothing playing, a change of the equaliser from elsewhere (an MCP client, say) still shows.
+    func testSoniquesAudioScreenFollowsTheEqualizerWhileStopped() throws {
+        let engine = WindowManager.shared.audioEngine, wasOn = engine.isEQEnabled()
+        defer { engine.setEQEnabled(wasOn) }
+        let controller = SoniqueSkinMainWindowController()
+        defer { controller.prepareForUITeardown(); controller.window?.close() }
+        let view = try XCTUnwrap(controller.window?.contentView as? SoniqueSkinMainView)
+        for on in [true, false] {
+            engine.setEQEnabled(on)
+            XCTAssertEqual(view.state.host.eqEnabled, on)
+        }
+    }
+
+    /// The screen's items on the engine: the box, the curve, the arrows round the presets and reset.
+    func testSoniquesAudioScreenSetsTheEqualizer() throws {
+        let engine = AudioEngine(), presets = EQPreset.allPresets
+        EQPreset.flat.apply(to: engine)
+        XCTAssertEqual(SoniqueSkinAudioEngineHost.snapshot(engine, blinkersLit: false).eqPreset, "Flat")
+        SoniqueSkinAudioEngineHost.stepEQPreset(by: -1, engine)
+        XCTAssertEqual(engine.matchingEQPreset()?.name, presets.last?.name)
+        SoniqueSkinAudioEngineHost.stepEQPreset(by: 1, engine)
+        XCTAssertEqual(engine.matchingEQPreset()?.name, "Flat")
+
+        for (step, lands) in [(1, presets.first), (-1, presets.last)] {
+            SoniqueSkinAudioEngineHost.setDial(.eqPoint(4), to: 1.4, engine)
+            let state = SoniqueSkinAudioEngineHost.snapshot(engine, blinkersLit: false)
+            XCTAssertEqual(state.eq[4], 1, accuracy: 0.001)
+            XCTAssertEqual(state.eqPreset, "Custom")
+            SoniqueSkinAudioEngineHost.stepEQPreset(by: step, engine)
+            XCTAssertEqual(engine.matchingEQPreset()?.name, lands?.name)
+        }
+
+        engine.setEQEnabled(false)
+        SoniqueSkinAudioEngineHost.stepEQPreset(by: 1, engine)
+        XCTAssertTrue(engine.isEQEnabled(), "a preset picked is heard")
+        for on in [true, false] {
+            engine.setEQEnabled(on)
+            XCTAssertEqual(SoniqueSkinAudioEngineHost.snapshot(engine, blinkersLit: false).eqEnabled, on)
+        }
     }
 }

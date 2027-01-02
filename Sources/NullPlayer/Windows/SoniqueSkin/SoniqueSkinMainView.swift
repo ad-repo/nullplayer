@@ -2,7 +2,7 @@ import AppKit
 
 /// Shows one mode of a Sonique skin: blits `SoniqueSkinRenderer`'s output, the same draw path the
 /// harness measures. A press on a control runs it on release; the knobs turn with vertical or
-/// horizontal motion, as Sonique's do, and an EQ slider follows the pointer; a press anywhere else inside the outline drags the window
+/// horizontal motion, as Sonique's do, and an EQ slider or the curve follows the pointer; a press anywhere else inside the outline drags the window
 /// through `WindowManager`, and a double-click there jumps a mode (help `02.htm` § *Jumping Between
 /// Modes*). A pixel outside the outline is not part of the window.
 final class SoniqueSkinMainView: NSView {
@@ -195,18 +195,15 @@ final class SoniqueSkinMainView: NSView {
         return (Int(point.x * CGFloat(scene.width) / bounds.width), Int(point.y * CGFloat(scene.height) / bounds.height))
     }
 
-    /// An EQ slider's value with its handle centred on the pointer.
-    private func sliderValue(_ index: Int, at event: NSEvent) -> Double? {
+    /// The value an EQ slider or a point of the curve takes with the pointer on it; nil for any other control.
+    private func equalizerValue(_ control: SoniqueSkinControl, at event: NSEvent) -> Double? {
         guard let scene, let point = canvasPoint(convert(event.locationInWindow, from: nil)) else { return nil }
-        let track = scene.eqSliderTrack(index)
-        let handle = scene.skin.settings.drawerSliders.handleHeight
-        let y = Double(point.y + scene.canvas.top - track.top - handle / 2)
-        return 1 - y / Double(max(1, track.bottom - track.top - handle))
+        return scene.equalizerValue(control, atY: point.y + scene.canvas.top)
     }
 
-    /// `menu` popped up under a menu screen entry, as Sonique's own items open in place.
-    func popUp(_ menu: NSMenu, under item: SoniqueSkinMenu.Item) {
-        guard let scene, let rect = scene.menuEntries.first(where: { $0.item == item })?.hit else { return }
+    /// `menu` popped up under one of a screen's items, as Sonique's own items open in place.
+    func popUp(_ menu: NSMenu, under control: SoniqueSkinControl) {
+        guard let scene, let rect = scene.screenItemRect(control) else { return }
         let under = viewRect(rect, in: scene)
         let point = NSPoint(x: under.minX, y: under.maxY)
         menu.popUp(positioning: nil, at: point, in: self)
@@ -259,7 +256,7 @@ final class SoniqueSkinMainView: NSView {
         guard hit.isInside else { return }
         if let control = hit.control, control.isActionable {
             state.pressed = control
-            if case .eqSlider(let index) = control, let value = sliderValue(index, at: event) {
+            if let value = equalizerValue(control, at: event) {
                 onDial?(control, value)
             } else if let value = state.host.dial(control) {
                 knobDrag = (control, event.locationInWindow, value)
@@ -275,8 +272,8 @@ final class SoniqueSkinMainView: NSView {
     }
 
     override func mouseDragged(with event: NSEvent) {
-        if case .eqSlider(let index) = state.pressed, let value = sliderValue(index, at: event) {
-            onDial?(.eqSlider(index), value)
+        if let pressed = state.pressed, let value = equalizerValue(pressed, at: event) {
+            onDial?(pressed, value)
             return
         }
         if let knobDrag {

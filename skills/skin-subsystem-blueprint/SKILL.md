@@ -186,8 +186,8 @@ every family: `SkinSurfaceRouter` (`App/Skinning/SkinSurfaceRouter.swift`), aske
 `show*`, `toggle*` and `is*Visible`, and by the View menu. The skin's own surface takes the toggle
 first, and NullPlayer's window is the fallback for the skins that declare none. A family joins by
 adding its case to `WindowManager.skinSurfaceRouter`'s switch on the family: `.wal`'s
-`WinampModernSurfaceCoordinator`, `.wmz`'s `WMPSkinSurfaceRouter`, Sonique's controller (its drawer
-is its equaliser). A family whose skin can change under an open fallback calls
+`WinampModernSurfaceCoordinator`, `.wmz`'s `WMPSkinSurfaceRouter`, Sonique's controller (its audio
+enhancement screen and drawer are its equaliser). A family whose skin can change under an open fallback calls
 `dismissFallbackSurfacesTheSkinProvides()` on each presentation. Answer all three shapes: declared
 in the view on screen (nothing to open: `toggleClosesSurface` false makes the menu item checked and
 inert), declared in another view (open that view the way the skin's own button does), declared

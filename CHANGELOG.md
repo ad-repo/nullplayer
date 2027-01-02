@@ -59,6 +59,11 @@
 - Clicking the text on a menu button opens its menu (#1379).
 - Fixed gaps in some skins, and one that wouldn't open (#1380, #1381, #1383).
 
+#### Sonique skins
+
+- **audio controls** opens an equalizer in the player's display, with a curve you can drag and presets (#1376).
+- Buttons drawn over a closed drawer can be clicked again (#1376).
+
 #### Classic skins
 
 - Skins with missing pictures get a proper balance slider and equalizer (#1351).

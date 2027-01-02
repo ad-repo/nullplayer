@@ -22,12 +22,12 @@ the ranked work is `tasks/SONIQUE_TASKS.md`.
   menu screen keeps Sonique's layout and colours (`format.md` § *The navigator's menu screen*) with
   NullPlayer's items in it (§ *Control mapping*) and NullPlayer's wordmark where Lycos's logo sits,
   in the skin's `LogoColor` and `LogoRingColor`; the logo itself is never extracted or shipped, as no
-  family ships the original player's own artwork. Only two screens stay inside the display: the menu
-  and visual mode, which hosts the effects surface WMP's `<EFFECTS>` uses (Spikes, Bars, Ambience,
+  family ships the original player's own artwork. Three screens stay inside the display: the menu,
+  audio enhancement (Amendment 8) and visual mode, which hosts the effects surface WMP's `<EFFECTS>` uses (Spikes, Bars, Ambience,
   Cava, vis_classic), extracted to a shared component. Playlist and library open NullPlayer's own
-  windows beside the player. Audio controls is the drawer. **The other skin families are the
+  windows beside the player. Audio controls is Sonique's own screen in the display, over the drawer (Amendment 8). **The other skin families are the
   template:** whatever the skin draws itself, NullPlayer never opens a window of its own for — the
-  drawer is Sonique's equaliser, so NullPlayer's EQ window never opens in this family (the same
+  screen and the drawer are Sonique's equaliser, so NullPlayer's EQ window never opens in this family (the same
   routing WMP's `revealSkinSurface` does). What must match the oracle stays the menu screen's layout,
   the status line, the progress rings, the knob strips and the drawer.
 - **No new behaviour for a skin.** Every control maps to an existing NullPlayer action
@@ -238,6 +238,34 @@ OnePlayer's `verde`.
   so one that takes the held track's playlist index (the current track removed) counts too; a stream that failed
   mid-way counts as nothing loaded.
 
+### Amendment 8 (issue #1376, 2027-01-01)
+
+- **Audio controls opens Sonique's *audio enhancement* screen** in the display (screen 6, `format.md`
+  § *The audio enhancement screen*), with the drawer slid out as Sonique slides it. Until now only the
+  drawer opened, which left 42 of 535 corpus skins with no equaliser: their drawer is a few pixels
+  (shockwave's is 15×11) or stays behind the console. NullPlayer's EQ window still never opens here.
+- **The Equalizer menu item opens and closes the two together.** It counts as open while the screen shows,
+  or while the drawer is out and at least half its slider tracks have their middle where the drawer is
+  seen (`SoniqueSkin.drawsEqualizer`). The back ball takes the drawer in with the screen,
+  and the drawer's tab moves the drawer alone, both as in Sonique. A saved session keeps only that the equaliser
+  was open, so a drawer left out alone comes back with the screen.
+- **The curve is dragged**, which Sonique's is not: it only draws what the sliders set (a drag on it moved
+  nothing). Without that, a skin with no sliders would show an equaliser it cannot set.
+- **Left out: *spline tension*** (a slider pulls its neighbours along) **and *save*.** NullPlayer's
+  equaliser has neither, and a skin adds no behaviour (§ *Decisions*). *load*, which lists Sonique's saved slots in
+  place of the graph, reads *presets* and pops up the built-in ones.
+- **Picking a preset turns the equaliser on**, as in the other families; the curve, the drawer's sliders and
+  *reset* leave it as it is, as NullPlayer's Equalizer window does.
+- **The screen is hit only inside the display**, which it is cut to: elsewhere the console's buttons and the
+  window drag keep the click.
+- **A drawer that never meets the console, open or closed, is left out**: not drawn, not hit, and no room
+  kept for it. Five skins have such a speck (shockwave, Spider-[X], skin, sonthr, blou_aple); cell's
+  drawer, left out too, is empty. **This differs from the oracle on purpose**: Sonique draws it. It reads as a fault on
+  the desktop, and the room for it left up to 300 px between the player and a window opened below.
+- **The drawer is hit only where it is seen.** Its tab and sliders behind the console take no click: the
+  console, or the menu item over them, does (`SoniqueSkinScene.showsDrawer`). Before, an unseen tab took most
+  clicks on Fish_[Chinese_Painting]'s audio controls.
+
 ## Control mapping
 
 | Skin control | NullPlayer action |
@@ -254,7 +282,9 @@ OnePlayer's `verde`.
 | menu: playlist editor | the Playlist Editor window (`WindowManager.togglePlaylist`) |
 | menu: find music | the Library Browser (`WindowManager.toggleMediaLibrary`) |
 | menu: setup options | NullPlayer's right-click options menu, popped up at the item (NullPlayer has no Preferences window) |
-| menu: audio controls | opens the navigator's drawer |
+| menu: audio controls | the audio enhancement screen, with the navigator's drawer slid out (Amendment 8) |
+| audio enhancement: the curve / equalizer enabled | each of its 20 lines sets the drawer slider's band / the equaliser on and off |
+| audio enhancement: presets, the preset's name / reset / the arrows | the built-in presets' menu / the Flat preset / the preset before or after |
 | menu: quick links (4 lines) | Spectrum Analyzer, PeppyMeter, Art, Waveform windows (`toggleSpectrum`, `togglePeppyMeter`, `toggleArt`, `toggleWaveform`) |
 | menu: my sonique (skins, plugins, help, about) | the Sonique skin picker menu; Play History (`showLibraryHistory`); the About panel |
 | mid `top` / `bottom` (song / list) | navigator visual mode screen / the Playlist Editor window |
@@ -263,9 +293,9 @@ OnePlayer's `verde`.
 
 ## Auxiliary-window policy
 
-- **Sonique has no windows of its own besides its one window in three modes.** Its equaliser is the
-  drawer and its visual mode a screen, so "ask what the skin provides first" answers: the Equalizer
-  menu item opens the drawer (switching to navigator mode), and NullPlayer's EQ window never opens.
+- **Sonique has no windows of its own besides its one window in three modes.** Its equaliser is a
+  screen with the drawer under it (Amendment 8) and its visual mode a screen, so "ask what the skin provides first" answers: the Equalizer
+  menu item opens the audio enhancement screen and the drawer (switching to navigator mode), and NullPlayer's EQ window never opens.
   The playlist is NullPlayer's Playlist Editor window (§ *Decisions*).
 - **NullPlayer windows Sonique has no screen for** (library browser, spectrum, waveform, analysis,
   PeppyMeter, Cava, Flow) use the shared controllers painted through `WindowManager.hostedSurfaceStyle`
@@ -287,6 +317,6 @@ go/no-go against the oracle for the 12-skin sample before S7 starts.
 1. **Pitch knob:** playback speed (§ *Control mapping*).
 2. **Repeat:** NullPlayer's on/off only; Sonique's loop-one state is unreachable.
 3. **Omitted entries:** NullPlayer's own default skin (§ *Omitted entries and the default skin*).
-4. **Navigator screens:** the menu and visual mode in the display, playlist and library as windows, the drawer as the equaliser (§ *Decisions*, amended 2026-10-18).
+4. **Navigator screens:** the menu, visual mode and audio enhancement in the display, playlist and library as windows, the last with the drawer as the equaliser (§ *Decisions*, amended 2026-10-18 and by Amendment 8).
 5. **Exposure:** DEBUG-only until the spike passes and a later phase makes it public. Made public
    when Phase 2 closed (Amendment 5).

@@ -1,7 +1,7 @@
 import CoreGraphics
 import Foundation
 
-/// The navigator's display: the menu and visual mode screens and the status line under them.
+/// The navigator's display: the menu, visual mode and audio enhancement screens and the status line under them.
 extension SoniqueSkinPainter {
     /// The visual mode screen (`SoniqueSkinScene.VisualScreen`); the window lays the effects surface
     /// over the vis panel's well.
@@ -62,6 +62,123 @@ extension SoniqueSkinPainter {
             text(file)
         }
         context.restoreGState()
+    }
+
+    /// The audio enhancement screen (`SoniqueSkinScene.AudioScreen`). Each colour's part is read off
+    /// Trigun and metrobin, whose system colours all differ.
+    func audioScreen() {
+        typealias Screen = SoniqueSkinScene.AudioScreen
+        guard let display = scene.audioScreenDisplay, let graph = scene.equalizerGraph else { return }
+        let x = display.bounds.left, top = display.bounds.top, bottom = display.bounds.bottom
+        context.saveGState()
+        clip(to: display.rects)
+        bracket(x, top, bottom)
+        Screen.title.forEach { text($0.offset(x, top)) }
+
+        context.setFillColor(colour(.systemColor3))
+        context.fill((0..<SoniqueSkinScene.eqSliders).map { index in
+            CGRect(x: graph.left + index * Screen.pitch, y: graph.top, width: 1, height: graph.bottom - graph.top)
+        } + [CGRect(x: graph.left, y: (graph.top + graph.bottom) / 2, width: graph.right - graph.left + 1, height: 1)])
+        context.setStrokeColor(colour(.systemColor1))
+        context.setLineWidth(1.5)
+        context.addPath(scene.equalizerCurve(in: graph))
+        context.strokePath()
+        context.setLineWidth(1)
+
+        let box = Screen.box.offset(x, bottom).cgRect.insetBy(dx: 0.5, dy: 0.5)
+        context.stroke(box)
+        if host.eqEnabled {
+            // The cross reaches a pixel past the box.
+            let cross = box.insetBy(dx: -1, dy: -1)
+            context.strokeLineSegments(between: [CGPoint(x: cross.minX, y: cross.minY), CGPoint(x: cross.maxX, y: cross.maxY),
+                                                 CGPoint(x: cross.minX, y: cross.maxY), CGPoint(x: cross.maxX, y: cross.minY)])
+        }
+        text(Screen.enabledLabel.offset(x, bottom))
+
+        presetTab(x, bottom)
+        // An item of the row lights in the curve's colour while it is pressed.
+        func lit(_ item: Screen.Item) -> SoniqueColour { scene.state.pressed == .audio(item) ? .systemColor1 : .systemColor3 }
+        for (label, item) in zip(Screen.rowLabels, [Screen.Item.presets, .reset]) {
+            var label = label.offset(x, bottom)
+            label.colour = lit(item)
+            text(label)
+        }
+        let slot = Screen.nameSlot.offset(x, bottom)
+        for (arrow, item) in zip(Screen.arrows, [Screen.Item.previousPreset, .nextPreset]) {
+            context.setFillColor(colour(lit(item)))
+            context.move(to: CGPoint(x: x + arrow.point, y: bottom + (Screen.arrowTop + Screen.arrowBottom) / 2))
+            context.addLine(to: CGPoint(x: x + arrow.back, y: bottom + Screen.arrowTop))
+            context.addLine(to: CGPoint(x: x + arrow.back, y: bottom + Screen.arrowBottom))
+            context.fillPath()
+        }
+        var name = Screen.presetName.offset(x, bottom)
+        name.string = host.eqPreset
+        context.clip(to: slot.cgRect)
+        text(name)
+        context.restoreGState()
+    }
+
+    /// The double line round the title's start and down the left, in `SystemColor_2`.
+    private func bracket(_ x: Int, _ top: Int, _ bottom: Int) {
+        let p = { (dx: CGFloat, y: CGFloat) in CGPoint(x: CGFloat(x) + dx + 0.5, y: y + 0.5) }
+        let upper = CGFloat(top), lower = CGFloat(bottom)
+        let path = CGMutablePath()
+        path.move(to: p(40, upper + 5))
+        path.addArc(tangent1End: p(5, upper + 5), tangent2End: p(5, lower - 28), radius: 5)
+        path.addArc(tangent1End: p(5, lower - 28), tangent2End: p(22, lower - 28), radius: 5)
+        path.addLine(to: p(22, lower - 28))
+        path.addLine(to: p(22, lower - 31))
+        path.addArc(tangent1End: p(8, lower - 31), tangent2End: p(8, upper + 8), radius: 3)
+        path.addArc(tangent1End: p(8, upper + 8), tangent2End: p(40, upper + 8), radius: 3)
+        path.addLine(to: p(40, upper + 8))
+        path.closeSubpath()
+        context.addPath(path)
+        context.setStrokeColor(colour(.systemColor2))
+        context.setLineWidth(1)
+        context.strokePath()
+    }
+
+    /// The presets' tab: an outline in `BorderColor`, whose line runs on across the display, round
+    /// `SystemBkColor_1` behind the labels and the arrows, and the name's slot in `SystemBkColor_2`. Pure
+    /// black is not drawn for the first two: the display shows through (wireframe's outline with nothing in
+    /// it). The slot is always painted, black too (BlueEyes).
+    private func presetTab(_ x: Int, _ bottom: Int) {
+        typealias Screen = SoniqueSkinScene.AudioScreen
+        let tab = Screen.tab.offset(x, bottom).cgRect, slot = Screen.nameSlot.offset(x, bottom).cgRect
+        let edge = CGFloat(Screen.tabEdge), line = CGFloat(Screen.tabLine), edged = skin.settings.colour(.borderColor) != 0
+        // Round at the top only: each shape runs on below the row and is cut at its foot.
+        func shape(_ rect: CGRect, radius: CGFloat) -> CGPath {
+            CGPath(roundedRect: CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: rect.height + 2 * radius),
+                   cornerWidth: radius, cornerHeight: radius, transform: nil)
+        }
+        let row = CGRect(x: tab.minX, y: tab.minY, width: tab.width, height: tab.height - line)
+        let inner = tab.insetBy(dx: edge, dy: edge)
+        // The edge shows between the row's three parts; with none, the fill is whole.
+        let parts = edged
+            ? [CGRect(x: inner.minX, y: inner.minY, width: slot.minX - edge - inner.minX - 1, height: tab.height),
+               CGRect(x: slot.maxX + edge, y: inner.minY, width: inner.maxX - slot.maxX - edge, height: tab.height)]
+            : [CGRect(x: inner.minX, y: inner.minY, width: inner.width, height: tab.height)]
+        context.saveGState()
+        context.clip(to: row)
+        let insides = CGMutablePath()
+        for part in parts { insides.addPath(shape(inner, radius: Screen.tabRadius - edge).intersection(CGPath(rect: part, transform: nil))) }
+        if edged {
+            context.addPath(shape(tab, radius: Screen.tabRadius).subtracting(insides))
+            context.setFillColor(colour(.borderColor))
+            context.fillPath()
+        }
+        if skin.settings.colour(.systemBkColor1) != 0 {
+            context.addPath(insides)
+            context.setFillColor(colour(.systemBkColor1))
+            context.fillPath()
+        }
+        context.setFillColor(colour(.systemBkColor2))
+        context.fill(edged ? slot : slot.insetBy(dx: -edge, dy: 0))
+        context.restoreGState()
+        if edged, let display = scene.audioScreenDisplay?.bounds {
+            context.setFillColor(colour(.borderColor))
+            context.fill(CGRect(x: CGFloat(display.left), y: tab.maxY - line, width: CGFloat(display.right - display.left), height: line))
+        }
     }
 
     /// The navigator's status line, Sonique's own, along the display's bottom edge: a band in

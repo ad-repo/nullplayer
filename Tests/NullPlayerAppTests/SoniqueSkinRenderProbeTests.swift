@@ -21,10 +21,12 @@ final class SoniqueSkinRenderProbeTests: XCTestCase {
         // nearer it in 310 mid captures than none), its knobs at their first frame (the prefix has
         // no sound device). `drawer` is that state with the navigator's drawer open, as the oracle's
         // audio controls screen (`-showwindow 3 6`) shows it. The navigator shows an empty screen with
-        // the back ball, nearest the oracle's setup › skins, except in `menu`, its menu screen.
+        // the back ball, nearest the oracle's setup › skins, except in `menu`, its menu screen, and in
+        // `audio`, its audio enhancement screen with the drawer open and the equaliser on and bent.
         let playing = env["SONIQUE_RENDER_STATE"] == "playing"
-        let drawerOpen = playing || env["SONIQUE_RENDER_STATE"] == "drawer"
-        let screen: SoniqueSkinNavScreen = env["SONIQUE_RENDER_STATE"] == "menu" ? .menu : .blank
+        let audio = env["SONIQUE_RENDER_STATE"] == "audio"
+        let drawerOpen = playing || audio || env["SONIQUE_RENDER_STATE"] == "drawer"
+        let screen: SoniqueSkinNavScreen = audio ? .audio : env["SONIQUE_RENDER_STATE"] == "menu" ? .menu : .blank
         var host = SoniqueSkinHostState(shuffle: true, repeatAll: true, volume: 0)
         host.version = "1.96"
         if playing {
@@ -40,6 +42,12 @@ final class SoniqueSkinRenderProbeTests: XCTestCase {
             host.balance = 0.25
             host.pitch = 1
             host.eq = (0..<SoniqueSkinScene.eqSliders).map { Double($0) / Double(SoniqueSkinScene.eqSliders - 1) }
+        }
+        if audio {
+            host.eqEnabled = true
+            host.eqPreset = "Custom"
+            // One slider at the top and one at the bottom, the rest falling away from them.
+            host.eq = [0.5, 0.56, 0.66, 0.8, 0.94, 1, 0.86, 0.74, 0.62, 0.5, 0.38, 0.26, 0.14, 0, 0.1, 0.24, 0.34, 0.42, 0.47, 0.5]
         }
         var rendered = 0
         for file in skins {
