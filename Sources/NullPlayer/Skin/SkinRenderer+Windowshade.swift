@@ -12,7 +12,8 @@ extension SkinRenderer {
         var time: TimeInterval = 0
         /// 0 to 1, nil with nothing to seek in.
         var position: CGFloat?
-        var levels: [Float] = []
+        /// The spectrum's, nil while it is off and the strip's own art shows.
+        var levels: [Float]?
         /// 0 to 1, the middle for a centred balance.
         var volume: CGFloat = 0
         var balance: CGFloat = 0.5
@@ -60,7 +61,7 @@ extension SkinRenderer {
             drawSkinText(String(format: "%02d", seconds % 60), at: Main.seconds, in: context)
         }
 
-        drawWindowshadeSpectrum(state.levels, in: context)
+        if let levels = state.levels { drawWindowshadeSpectrum(levels, in: context) }
 
         let pressed: NSRect? = switch state.pressed {
         case .button(.menu): SkinElements.TitleBar.Buttons.menuPressed
@@ -70,23 +71,6 @@ extension SkinRenderer {
         default: nil
         }
         drawPressed(pressed, of: skin.titlebar, control: state.pressed, window: .main, width: strip.width, in: context)
-    }
-
-    /// The main window's 19 bars, five rows high.
-    private func drawWindowshadeSpectrum(_ levels: [Float], in context: CGContext) {
-        let colors = skin.visColors
-        let bars = SkinElements.Visualization.barCount
-        guard colors.count > 1, levels.count >= bars else { return }
-        let area = Windowshade.Main.visualization
-        let rows = Int(area.height), perBar = levels.count / bars
-        for bar in 0..<bars {
-            let slice = levels[(bar * perBar)..<((bar + 1) * perBar)]
-            let height = min(rows, Int((slice.reduce(0, +) / Float(perBar) * Float(rows)).rounded()))
-            for row in 0..<max(0, height) {
-                colors[row * (colors.count - 1) / (rows - 1)].setFill()
-                context.fill(NSRect(x: area.minX + CGFloat(bar * 2), y: area.maxY - CGFloat(row + 1), width: 1, height: 1))
-            }
-        }
     }
 
     // MARK: - Equalizer

@@ -332,7 +332,7 @@ they choose **Match Skin** or explicitly switch/reset skins. A same-skin app rel
   `loadBundledDefaultSkin()`; launch restoration uses the preserving `restoreClassicSkin(from:)` path.
 - The skin default is pushed by the **skin-aware views** (they can import `Skin/`/`ModernSkin/`; `CavaSettings` can't), in `commonInit` and `skinDidChange`:
   - **Classic standalone** (`CavaView`): the "Winamp Green" preset — green, like the classic Winamp spectrum.
-  - **Classic inline** (`MainWindowView`): the active skin's ordered `visColors` palette, from the one-third point to its brightest endpoint. Starting above index 0 keeps short, quiet bars visible because Cava fills each whole bar with one intensity-derived color.
+  - **Classic inline** (`MainWindowView`): the active skin's `spectrumBarColors` (`viscolor.txt`'s bar rows, bottom up), from the row one-third up to the top row. Many skins' bottom row is nearly black; starting above it keeps short, quiet bars visible because Cava fills each whole bar with one intensity-derived color.
   - **Modern standalone and inline** (`ModernCavaView` / `ModernMainWindowView`): `skin.config.palette.resolvedPrimary()` → `resolvedAccent()`, so they match each modern skin's palette automatically.
   - **Hosted standalone, `.wal` / `.wmz`** (`CavaView`): `hostedStyle ?? WindowManager.shared.hostedSurfaceStyle`
     → `visualizationLow` (`dimText`) → `visualizationHigh` (`currentText`), pushed at setup, from

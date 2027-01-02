@@ -18,10 +18,10 @@ Dedicated Metal-based spectrum analyzer providing larger, more detailed view tha
 - **Bar Count**: 84 bars (vs 19 in main window)
 - **Rendering**: Metal GPU shaders at 60Hz
 - **Window Geometry**: default 275×116 at 1×; supports horizontal + vertical stretching with skin minimum size constraints
-- **Color Source**: skin's `viscolor.txt` (24-color palette). Under a `.wal` / `.wmz` skin,
+- **Color Source**: skin's `viscolor.txt`: `Skin.spectrumBarColors` (its 16 bar rows, which the file lists top down, from the bottom up) for the bars, `spectrumPeakColor` (line 23) for the peak caps. Under a `.wal` / `.wmz` skin,
   `SpectrumView.applyHostedSpectrumColors` sets `spectrumColors` to
   `SkinnedSurfaceStyle.visualizationRamp()` (24 steps, dim text → current text) — at setup, from
-  `applyPalette` and on `.hostedSurfaceStyleDidChange`; nil returns to `visColors`. Applied at setup
+  `applyPalette` and on `.hostedSurfaceStyleDidChange`; nil returns to the Classic skin's. Applied at setup
   because a `.wmz` window opened after the palette resolved gets neither of the other two. vis_classic
   ignores `spectrumColors`: its skin match is a profile choice (`vis-classic-guide` §7).
 
@@ -73,8 +73,8 @@ is a shader decision, not CPU state. Its motion is covered by `AnalyzerCurveTest
   fall under constant gravity.
 - **Smoothness comes from sub-pixel edges**: every height is anti-aliased in the shader, so slow
   motion never steps. Don't quantize heights to rows — that is what made the old modes judder.
-- **Palette**: Classic reads `renderColorPalette`, always exactly 24 entries (0 = bottom, 23 = top;
-  `setRenderPalette` truncates or pads), the same convention as the main window's CPU renderer. Enhanced and Ultra carry fixed palettes.
+- **Palette**: Classic reads `renderColorPalette`, the 25 entries `shaderPalette` returns: the bar
+  colours blended into 0–23 (bottom to top), then the peak-cap colour at 24. Enhanced and Ultra carry fixed palettes.
 - **Small views**: Ultra sizes caps to the view;
   Enhanced hides its peak trace below ~40 pt. Enhanced samples the curve 16 times per pixel for a
   true crest distance, so it is in the fullscreen contents-scale cap with the other heavy shaders.

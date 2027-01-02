@@ -9,8 +9,8 @@ final class ClassicShadeView: NSView {
     let kind: ClassicShadeWindow
     /// The window's own view, which goes on answering its keys and dropped files.
     private let fullView: NSView
-    /// The full view's visualizer levels: one copy, so a paused picture is the same rolled up and down.
-    private let levels: () -> [Float]
+    /// The full view's visualizer levels, nil while it shows none: one copy, so a paused picture is the same rolled up and down.
+    private let levels: () -> [Float]?
     /// What the window does for each button but the roll-up one.
     private let press: (ButtonType) -> Void
 
@@ -29,7 +29,7 @@ final class ClassicShadeView: NSView {
     private lazy var accessibilityElements = Shade.controls(of: kind, width: skinWidth).map { accessibilityElement(for: $0.control) }
     private var shownVolume: (Float, Float) = (-1, 0)
 
-    init(kind: ClassicShadeWindow, fullView: NSView, levels: @escaping () -> [Float] = { [] },
+    init(kind: ClassicShadeWindow, fullView: NSView, levels: @escaping () -> [Float]? = { nil },
          press: @escaping (ButtonType) -> Void) {
         self.kind = kind
         self.fullView = fullView
@@ -44,7 +44,8 @@ final class ClassicShadeView: NSView {
         setAccessibilityLabel("Rolled-up \(kind == .main ? "main window" : kind.rawValue)")
 
         let center = NotificationCenter.default
-        for name: Notification.Name in [.audioPlaybackStateChanged, .audioTrackDidChange, .timeDisplayModeDidChange] {
+        for name: Notification.Name in [.audioPlaybackStateChanged, .audioTrackDidChange, .timeDisplayModeDidChange,
+                                        .init("MainWindowVisChanged")] {
             center.addObserver(self, selector: #selector(refresh), name: name, object: nil)
         }
         center.addObserver(self, selector: #selector(highlightDidChange(_:)), name: .connectedWindowHighlightDidChange, object: nil)
@@ -271,6 +272,7 @@ final class ClassicShadeView: NSView {
         // The Delete keys would remove rows that can't be seen.
         if kind == .playlist, [51, 117].contains(event.keyCode) { return }
         fullView.keyDown(with: event)
+        needsDisplay = true  // The key may have changed the visualization, which paused sends nothing new.
     }
     override func menu(for event: NSEvent) -> NSMenu? {
         // The playlist's looks up the row under the pointer, and the strip has none.

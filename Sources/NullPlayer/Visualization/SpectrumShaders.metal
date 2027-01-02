@@ -60,7 +60,7 @@ static float samplePeak(constant float* peaks, int n, float x, float level) {
     return max(sampleCurve(peaks, n, x), level);
 }
 
-/// Continuous sample of the 24-entry skin palette (0 = bottom, 23 = top).
+/// Continuous sample of the skin palette (0 = bottom, 23 = top; 24 is the peak caps').
 static float3 paletteAt(constant float4* colors, float t) {
     float p = clamp(t, 0.0, 1.0) * 23.0;
     int i = int(floor(p));
@@ -123,7 +123,7 @@ fragment float4 analyzer_classic_fragment(
     float capTop = peak * vp.y + capH;
     float cap = clamp(capTop - px.y + 0.5, 0.0, 1.0) * clamp(px.y - (capTop - capH) + 0.5, 0.0, 1.0);
     if (peak > 0.02) {
-        float3 capColor = min(float3(1.0), colors[23].rgb * 1.25 + 0.15);
+        float3 capColor = min(float3(1.0), colors[24].rgb * 1.25 + 0.15);
         color = mix(color, capColor, cap);
     }
 

@@ -108,7 +108,7 @@ class SpectrumView: NSView {
     }
 
     /// Inside a `.wal` / `.wmz` skin the bars follow the hosted surface style; nil (Classic and
-    /// Original) returns them to the classic skin's `visColors`. Applied at setup too, because a
+    /// Original) returns them to the classic skin's own. Applied at setup too, because a
     /// `.wmz` window opened after the palette resolved gets neither `applyPalette` nor a change post.
     private func applyHostedSpectrumColors(_ style: WinampModernSurfaceStyle? = nil) {
         guard let analyzer = spectrumAnalyzerView else { return }

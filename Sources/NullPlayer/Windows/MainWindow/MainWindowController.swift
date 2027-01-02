@@ -10,7 +10,7 @@ class MainWindowController: NSWindowController, MainWindowProviding, ClassicShad
     let shadeKind = ClassicShadeWindow.main
     var fullView: NSView { mainView }
     private(set) lazy var shadeView = ClassicShadeView(kind: .main, fullView: mainView, levels: { [weak self] in
-        self?.mainView.spectrumLevels ?? []
+        self?.mainView.shownSpectrumLevels
     }) { [weak self] in
         self?.mainView.performAction(for: $0)
     }

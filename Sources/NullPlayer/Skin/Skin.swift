@@ -74,8 +74,19 @@ struct Skin {
     
     // MARK: - Other Assets
     
-    /// Visualization colors
+    /// The lines of `viscolor.txt`, in the file's order: see `SkinElements.Visualization.colorCount`
     let visColors: [NSColor]
+
+    /// All 16 colours the file has for the bars, from the bottom row up, empty without them: for the Spectrum Analyzer,
+    /// Cava and meters. The main window's own rows differ a little: see `SkinRenderer.drawSpectrumAnalyzer`.
+    var spectrumBarColors: [NSColor] {
+        visColors.count >= SkinElements.Visualization.colorCount ? visColors[2...17].reversed() : []
+    }
+
+    /// The colour of the peak caps, the last of `viscolor.txt`'s lines
+    var spectrumPeakColor: NSColor? {
+        visColors.count >= SkinElements.Visualization.colorCount ? visColors[SkinElements.Visualization.colorCount - 1] : nil
+    }
     
     /// Window regions for non-rectangular shapes
     let regions: WindowRegions?
