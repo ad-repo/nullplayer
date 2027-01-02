@@ -30,11 +30,16 @@ final class PlexampNodeDrawingTests: XCTestCase {
         }
         func isRed() throws -> Bool { try lit(try XCTUnwrap(stage.frame(window: CGSize(width: 100, height: 100), pixelRatio: 1)), x: 50).contains(50) }
         stage.content.cover = try plain(NSColor(srgbRed: 0, green: 0, blue: 1, alpha: 1))
-        XCTAssertFalse(try isRed())
+        XCTAssertEqual(try pixel(try XCTUnwrap(stage.frame(window: CGSize(width: 100, height: 100), pixelRatio: 1)), 50, 50), [0, 0, 255], "the cover until the artist's picture")
         XCTAssertEqual(stage.machine.inputs["artist0"], stage.machine.inputs["art0"])
         stage.content.artistCover = try plain(NSColor(srgbRed: 1, green: 0, blue: 0, alpha: 1))
         XCTAssertTrue(try isRed())
         XCTAssertNotEqual(stage.machine.inputs["artist0"], stage.machine.inputs["art0"])
+    }
+
+    /// An expression that names the artist's picture reads it too, as a plain `"artist"` does.
+    func testAnExpressionNamingTheArtistReadsTheirPicture() throws {
+        XCTAssertTrue(try skin(["type": "art", "image": "= \"artist\""]).readsArtistPicture)
     }
 
     func testASpectrumIsBarsWithTheirPeakCaps() throws {
