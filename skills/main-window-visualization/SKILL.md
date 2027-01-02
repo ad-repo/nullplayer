@@ -54,6 +54,7 @@ Mode-specific:
 
 ## Implementation
 
+- **Classic mode's background and colours** (`Skin/SkinRenderer+Spectrum.swift`, full size and rolled up) follow Winamp 5.9.2, measured: `viscolor.txt` line 0 fills the area and line 1 dots every other pixel of every other row; a bar's row N has line N (the strip: no dots, lines 5, 8, 11, 14, 17). Playing and paused only: stopped, the skin's artwork shows (`MainWindowView.shownSpectrumLevels`). Cava's bars stand on the same background. Not drawn: Winamp's peak caps (line 23).
 - **GPU overlay**: `SpectrumAnalyzerView` with `isEmbedded = true` as a subview of the main window
 - **Cava CPU path**: a lazily-created `CavaPresenter(scope: .mainWindow)` feeds `CavaDrawing` in the normal AppKit coordinate space. Classic draws after restoring its flipped skin transform; modern draws inside the scaled spectrum panel.
 - **Embedded EKG sharpness**: EKG history scrolling accumulates fractional motion and shifts the persistent trace texture by whole physical pixels when `isEmbedded = true`. This prevents repeated bilinear resampling from blurring the tiny 76×16 in-skin trace while keeping average scan speed and beat timing unchanged.

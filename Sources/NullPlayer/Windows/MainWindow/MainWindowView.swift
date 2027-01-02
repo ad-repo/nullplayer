@@ -113,6 +113,17 @@ class MainWindowView: NSView {
     
     /// Spectrum analyzer levels
     private(set) var spectrumLevels: [Float] = []
+
+    /// What the spectrum shows, nil while it is off: stopped, with the bars down, the skin's own artwork is there.
+    var shownSpectrumLevels: [Float]? {
+        shownPlaybackState == .stopped && !spectrumLevels.contains { $0 > 0 } ? nil : spectrumLevels
+    }
+
+    /// The video's state while one is the transport.
+    private var shownPlaybackState: PlaybackState {
+        let wm = WindowManager.shared
+        return wm.isVideoActivePlayback ? wm.videoPlaybackState : wm.audioEngine.state
+    }
     
     /// Main window visualization mode (spectrum bars vs GPU-rendered modes)
     private var mainVisMode: MainWindowVisMode = .spectrum {
@@ -1213,13 +1224,7 @@ class MainWindowView: NSView {
         // Note: Song title marquee is rendered by MarqueeLayer (GPU-accelerated)
         // for better performance. The layer is positioned over the marquee area.
 
-        // Draw playback status indicator - show video state if video is active
-        let playbackState: PlaybackState
-        if WindowManager.shared.isVideoActivePlayback {
-            playbackState = WindowManager.shared.videoPlaybackState
-        } else {
-            playbackState = WindowManager.shared.audioEngine.state
-        }
+        let playbackState = shownPlaybackState
         renderer.drawPlaybackStatus(
             playbackState,
             shiftedForLongRemainingTime: isNegative && minutes >= 100,
@@ -1237,11 +1242,11 @@ class MainWindowView: NSView {
         // Draw sample rate display (e.g., "44" kHz)
         renderer.drawSampleRate(currentTrack?.sampleRate, in: context)
 
-        // Draw spectrum analyzer (only in spectrum mode; other modes use Metal overlay)
-        if mainVisMode == .spectrum {
+        // Draw spectrum analyzer, or its empty background for Cava's bars to go on (other modes use the Metal overlay)
+        if mainVisMode == .spectrum || mainVisMode == .cava, let levels = shownSpectrumLevels {
             let visArea = SkinElements.Visualization.displayArea
             if isFullRedraw || dirtySkin.intersects(visArea) {
-                renderer.drawSpectrumAnalyzer(levels: spectrumLevels, in: context)
+                renderer.drawSpectrumAnalyzer(levels: mainVisMode == .cava ? [] : levels, in: context)
             }
         }
         // Note: In non-spectrum modes, the Metal overlay renders on top of this area

@@ -288,49 +288,29 @@ class SkinLoader {
     }
     
     private func parseVisColors(from url: URL) -> [NSColor]? {
-        guard let content = try? String(contentsOf: url, encoding: .utf8) else { return nil }
-        
-        var colors: [NSColor] = []
-        let lines = content.components(separatedBy: .newlines)
-        
-        for line in lines {
-            let trimmed = line.trimmingCharacters(in: .whitespaces)
-            
-            // Skip comments and empty lines
-            if trimmed.isEmpty || trimmed.hasPrefix("//") || trimmed.hasPrefix(";") {
-                continue
-            }
-            
-            // Parse RGB values (comma or space separated)
-            let components = trimmed.components(separatedBy: CharacterSet(charactersIn: ", "))
-                .filter { !$0.isEmpty }
-                .compactMap { Int($0) }
-            
-            if components.count >= 3 {
-                let color = NSColor(
-                    red: CGFloat(components[0]) / 255.0,
-                    green: CGFloat(components[1]) / 255.0,
-                    blue: CGFloat(components[2]) / 255.0,
-                    alpha: 1.0
-                )
-                colors.append(color)
-            }
+        // Latin-1 reads any bytes: an accented comment must not cost the skin its colours.
+        guard let content = (try? String(contentsOf: url, encoding: .utf8)) ?? (try? String(contentsOf: url, encoding: .isoLatin1)) else {
+            return nil
         }
-        
-        // skin expects 24 colors for visualizations
-        while colors.count < 24 {
-            colors.append(.green)
+        // Three numbers at the start of a line; a comment can follow, after spaces, a tab or nothing at all.
+        let colors = content.components(separatedBy: .newlines).compactMap { line -> NSColor? in
+            guard let match = line.prefixMatch(of: #/\s*(\d+)[\s,]+(\d+)[\s,]+(\d+)/#),
+                  let red = Int(match.1), let green = Int(match.2), let blue = Int(match.3) else { return nil }
+            return Self.visColor(red, green, blue)
         }
-        
-        return colors
+        return colors + defaultVisColors().dropFirst(colors.count)
     }
-    
+
+    /// Winamp's, for a skin without the file and for the lines a short one leaves out.
     private func defaultVisColors() -> [NSColor] {
-        // Default green gradient for visualizations
-        return (0..<24).map { i in
-            let brightness = CGFloat(i) / 23.0
-            return NSColor(red: 0, green: brightness, blue: 0, alpha: 1.0)
-        }
+        [(0, 0, 0), (24, 24, 41), (239, 49, 16), (206, 41, 16), (214, 90, 0), (214, 102, 0), (214, 115, 0), (198, 123, 8),
+         (222, 165, 24), (214, 181, 33), (189, 222, 41), (148, 222, 33), (41, 206, 16), (50, 190, 16), (57, 181, 16),
+         (49, 156, 8), (41, 148, 0), (24, 132, 8), (255, 255, 255), (214, 214, 222), (181, 189, 189), (160, 170, 175),
+         (148, 156, 165), (150, 150, 150)].map { Self.visColor($0.0, $0.1, $0.2) }
+    }
+
+    private static func visColor(_ red: Int, _ green: Int, _ blue: Int) -> NSColor {
+        NSColor(red: CGFloat(min(red, 255)) / 255, green: CGFloat(min(green, 255)) / 255, blue: CGFloat(min(blue, 255)) / 255, alpha: 1)
     }
     
     private func loadRegions(from directory: URL) -> WindowRegions? {

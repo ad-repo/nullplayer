@@ -9,8 +9,8 @@ final class ClassicShadeView: NSView {
     let kind: ClassicShadeWindow
     /// The window's own view, which goes on answering its keys and dropped files.
     private let fullView: NSView
-    /// The full view's visualizer levels: one copy, so a paused picture is the same rolled up and down.
-    private let levels: () -> [Float]
+    /// The full view's visualizer levels, nil while it shows none: one copy, so a paused picture is the same rolled up and down.
+    private let levels: () -> [Float]?
     /// What the window does for each button but the roll-up one.
     private let press: (ButtonType) -> Void
 
@@ -29,7 +29,7 @@ final class ClassicShadeView: NSView {
     private lazy var accessibilityElements = Shade.controls(of: kind, width: skinWidth).map { accessibilityElement(for: $0.control) }
     private var shownVolume: (Float, Float) = (-1, 0)
 
-    init(kind: ClassicShadeWindow, fullView: NSView, levels: @escaping () -> [Float] = { [] },
+    init(kind: ClassicShadeWindow, fullView: NSView, levels: @escaping () -> [Float]? = { nil },
          press: @escaping (ButtonType) -> Void) {
         self.kind = kind
         self.fullView = fullView

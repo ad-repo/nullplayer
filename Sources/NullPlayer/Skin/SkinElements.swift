@@ -454,6 +454,9 @@ struct SkinElements {
         
         /// Bar spacing
         static let barSpacing: CGFloat = 1
+        
+        /// Lines in `viscolor.txt`: background, its dots, 16 for the bars from the top down, 5 for the oscilloscope, peaks
+        static let colorCount = 24
     }
     
     // MARK: - Equalizer Elements (eqmain.bmp - 275x116)
