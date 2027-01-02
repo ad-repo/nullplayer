@@ -26,7 +26,7 @@
   artist's own numbers and stars, and its keys rate them (#1418). Skins with a Related page, such as Hard Bop and Metronome, fill it on
   Plex: songs that sound like the one playing, and songs by its artist and similar ones, with keys to queue them (#1431). Skins that list every song or artist of a big Plex library now have them all, and a row's play count
   goes up when its song ends (#1432). With Plex, skins such as Hard Bop, Metronome and
-  Contact show the artist's own picture instead of the album cover, as lists of artists now do in every skin (#1434).
+  Contact show the artist's own picture instead of the album cover (#1434).
 - **Plexamp skins make their sounds.** Skins such as Tape and Silverline click under their keys and dials. **Skins ▸ Plexamp 5 ▸ Skin
   Sounds** turns them off (#1418).
 - **Plexamp skins up to engine level 41** (Plexamp 5.1.0-beta.6) are supported; it was level 35 (#1418).
