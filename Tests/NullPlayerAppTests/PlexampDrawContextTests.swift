@@ -58,10 +58,30 @@ final class PlexampDrawContextTests: XCTestCase {
                                    "below": ["type": "box", "style": ["flex": 1]]])
             stage.machine.inputs["time"] = .float(0)
             _ = stage.frame(window: CGSize(width: 1_000, height: 400), pixelRatio: 1)
-            XCTAssertEqual(stage.renderer.effects.frames.values.map(\.width), [1_000])
+            XCTAssertEqual(stage.renderer.effects.frames.values.map(\.image.width), [1_000])
             stage.machine.inputs["time"] = .float(2)
             XCTAssertEqual(try pixel(XCTUnwrap(stage.frame(window: CGSize(width: 1_000, height: 400), pixelRatio: 1)), 10, 10), [255, 0, 0])
             XCTAssertEqual(try pixel(XCTUnwrap(stage.frame(window: CGSize(width: 1_100, height: 450), pixelRatio: 1)), 10, 10), persists ? [255, 0, 0] : [0, 0, 0])
+        }
+    }
+
+    /// A live resize draws at 1x on a 2x screen. What a persisting feedback painted before is as sharp after it, and what it painted
+    /// meanwhile stays; one that doesn't persist goes on as well, or its trail would be gone on a 1x screen.
+    func testAFeedbackDrawnAtALowerDensityGoesOnAndKeepsItsDetail() throws {
+        func box(_ left: Double, _ width: Double, from: Int) -> [String: Any] {
+            ["type": "box", "fill": "#ff0000", "opacity": "=time >= \(from).0 && time < \(from + 1).0 ? 1.0 : 0.0", "style": ["position": "absolute", "left": left, "top": 0, "width": width, "height": 4]]
+        }
+        for persists in [true, false] {
+            let stage = try stage(["format": 0, "name": "Draw", "scale": false, "root": ["type": "box", "style": ["flex": 1], "children": [
+                ["type": "feedback", "decay": 1, "persist": persists, "style": cover, "children": [box(0, 0.5, from: 0), box(20, 4, from: 2)]]]]])
+            func draw(at time: Double, _ ratio: Double) throws -> CGImage {
+                stage.machine.inputs["time"] = .float(time)
+                return try XCTUnwrap(stage.frame(window: CGSize(width: 400, height: 400), pixelRatio: ratio))
+            }
+            XCTAssertEqual(try pixel(draw(at: 0, 2), 0, 0), [255, 0, 0])
+            _ = try draw(at: 2, 1)
+            XCTAssertEqual(try pixel(draw(at: 4, 1), 21, 1), [255, 0, 0], "painted at 1x, and there in the next frame")
+            XCTAssertEqual(try pixel(draw(at: 4, 2), 0, 0), persists ? [255, 0, 0] : [0, 0, 0])
         }
     }
 }
