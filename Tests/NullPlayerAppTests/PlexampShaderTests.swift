@@ -162,6 +162,34 @@ final class PlexampShaderTests: XCTestCase {
         for k in 1..<red.count { XCTAssertGreaterThan(red[k], red[k - 1], "frame \(k) builds on frame \(k - 1): \(red)") }
     }
 
+    /// A persisting shader feedback painted at 2x and drawn at 1x keeps its 2x picture: every iteration reads its last frame at
+    /// the density it was painted at, so the red left of the box survives and nothing smears past it.
+    func testAPersistingShaderFeedbackKeepsItsDensityThroughALowerOne() throws {
+        let shader = "uniform shader previous;\nhalf4 main(float2 p) { return previous.eval(p); }"
+        let json: [String: Any] = ["format": 0, "name": "Hold", "scale": false, "shaders": ["hold": shader],
+                                   "root": ["type": "box", "style": ["flex": 1], "children": [
+                                       ["type": "feedback", "persist": true, "shader": "hold", "iterations": 2, "style": ["flex": 1], "children": [
+                                           ["type": "box", "fill": "#ff0000", "opacity": "=time < 1.0 ? 1.0 : 0.0",
+                                            "style": ["position": "absolute", "left": 0, "top": 0, "width": 100, "height": 100]]]]]]]
+        let skin = try PlexampSkin(package: PlexampSkinPackage(url: URL(fileURLWithPath: "/hold.json"), name: "Hold", json: json, root: nil))
+        guard let runtime = PlexampShaderRuntime(live: true) else { throw XCTSkip("no Metal device") }
+        _ = PlexampShaderPipelines.shared.lookup(source: shader, library: nil, device: runtime.device, background: false)
+        let stage = PlexampSkinStage(skin: skin, shaders: runtime)
+        func pixel(_ image: CGImage, _ x: Int, _ y: Int) throws -> [UInt8] {
+            let data = try XCTUnwrap(image.dataProvider?.data as Data?)
+            let i = y * image.bytesPerRow + x * 4
+            return Array(data[(data.startIndex + i)..<(data.startIndex + i + 3)])
+        }
+        stage.machine.inputs["time"] = .float(0)
+        _ = stage.frame(window: CGSize(width: 200, height: 200), pixelRatio: 2)
+        stage.machine.inputs["time"] = .float(2)
+        var image: CGImage?
+        for _ in 0..<2 { image = stage.frame(window: CGSize(width: 200, height: 200), pixelRatio: 1) }
+        let drawn = try XCTUnwrap(image)
+        XCTAssertEqual(try pixel(drawn, 50, 50), [255, 0, 0], "the painted box is kept")
+        XCTAssertEqual(try pixel(drawn, 150, 50), [0, 0, 0], "nothing smears past the box")
+    }
+
     /// An icon's name that begins with an M is a name, not path data: Rose's ⋯ key (`more`) drew nothing.
     func testAnIconNamedWithAnMIsAName() {
         XCTAssertFalse(PlexampRenderer.isPathData("more"))

@@ -6,7 +6,8 @@ import simd
 /// pictures worth keeping, by tree node and queue entry. A skin switch makes a new renderer, so a
 /// new skin starts with none.
 final class PlexampEffectsStore {
-    var frames: [String: CGImage] = [:]
+    /// Each `feedback` node's last frame, and the density it was drawn at.
+    var frames: [String: (image: CGImage, density: Double)] = [:]
     /// What each `feedback` node with `settle` last read, since when, and the names it reads (`isSettled`).
     var settling: [String: (reading: PlexampSettleReading, since: Double)] = [:]
     var settleNames: [ObjectIdentifier: [String]] = [:]
@@ -34,11 +35,16 @@ extension PlexampRenderer {
     private var frameSteps: Double { machine.inputs["dt"].number * 60 }
 
     func drawFeedback(_ n: PlexampSceneNode, frame: CGRect, shape: CGPath, radius: CGFloat, _ dc: PlexampDrawContext) {
-        let density = density(n, dc)
-        let key = slot(n, dc)
+        let key = slot(n, dc), last = effects.frames[key], persists = n.node.properties["persist"] as? Bool == true
+        // One that `persist`s goes on at the density it has: a live resize draws at a lower one, and what was painted once would stay as coarse.
+        let density = PlexampValue.fittingScale(max(density(n, dc), persists ? last?.density ?? 0 : 0), width: Double(frame.width), height: Double(frame.height))
         let w = PlexampValue.pixels((frame.width * density).rounded(.up)), h = PlexampValue.pixels((frame.height * density).rounded(.up))
-        // A resized node starts afresh: its last frame no longer lines up with it.
-        let previous = effects.frames[key].flatMap { $0.width == w && $0.height == h ? $0 : nil }
+        // Resized, it takes its last frame stretched (Marble pours its sheet once a track, and lost it with every new size of the
+        // window); any other starts afresh, as its frame no longer lines up.
+        let previous = last.flatMap { last in
+            last.image.width == w && last.image.height == h ? last.image
+                : persists ? offscreen(frame, dc, scale: density) { $0.cg.draw(flipped: last.image, in: frame) } : nil
+        }
         if let previous, isSettled(n, key: key) { return clipped(dc, shape, radius) { $0.draw(previous, in: frame) } }
         var base: CGImage?
         if n.node.properties["warp"] is String {
@@ -47,7 +53,7 @@ extension PlexampRenderer {
             base = previous
             for _ in 0..<max(1, min(64, PlexampValue.whole(num(n, "iterations") ?? 1))) {
                 let input = PlexampShaderRuntime.Input.picture(.init(image: base, scale: CGSize(width: density, height: density), lasting: false))
-                base = shaderImage(n, frame: frame, image: content.cover, dc, extra: ["previous": input], atDensity: true) ?? base
+                base = shaderImage(n, frame: frame, image: content.cover, dc, extra: ["previous": input], atDensity: density) ?? base
             }
         } else {
             base = transformed(n, frame: frame, density: density, previous: previous, dc)
@@ -57,7 +63,7 @@ extension PlexampRenderer {
             if let base { c.cg.draw(flipped: base, in: frame) }
             for child in self.ordered(n.children) { self.draw(child, in: c) }
         }
-        effects.frames[key] = composed
+        effects.frames[key] = composed.map { ($0, density) }
         if let composed { clipped(dc, shape, radius) { $0.draw(composed, in: frame) } }
     }
 

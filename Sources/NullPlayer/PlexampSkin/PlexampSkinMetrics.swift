@@ -10,13 +10,13 @@ struct PlexampSkinMetrics {
 
     /// `zoom`: window points per skin point before the skin's own scale rules, the desktop's Font Size
     /// (Plexamp's Normal is 0.8: "a skin lays out in the window's size over 0.8", skins.md § `scale`).
-    /// A `fit` design is drawn as large as fits, whatever the zoom.
-    static func compute(_ json: [String: Any], window: CGSize, zoom: Double = 1) -> PlexampSkinMetrics {
+    /// A `fit` design is drawn as large as fits under the `topInset`, whatever the zoom.
+    static func compute(_ json: [String: Any], window: CGSize, zoom: Double = 1, topInset: CGFloat = 0) -> PlexampSkinMetrics {
         let w = max(Double(window.width), 1), h = max(Double(window.height), 1)
         // `fit` is one of the `scale` settings (skins.md § *A skin grows with a big window*).
         if let fit = (json["scale"] as? [String: Any])?["fit"] as? [NSNumber], fit.count == 2 {
             let fw = fit[0].doubleValue, fh = fit[1].doubleValue
-            let s = min(w / fw, h / fh)
+            let s = min(w / fw, max(h - Double(topInset), 1) / fh)
             return PlexampSkinMetrics(layoutSize: CGSize(width: w / s, height: h / s), scale: s)
         }
         let z = max(zoom, 0.1)

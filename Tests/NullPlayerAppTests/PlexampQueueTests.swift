@@ -179,6 +179,39 @@ final class PlexampQueueTests: XCTestCase {
         XCTAssertTrue(try XCTUnwrap(stage.scrollsBox).frame.intersects(row.frame.offsetBy(dx: 0, dy: -stage.columnScroll)))
     }
 
+    /// A scrolling box nothing gives a height (Apollonian's, Raygun's) ends at the column's foot, inside its padding, and scrolls:
+    /// as tall as its rows, it had none past its end, and the queue stood still.
+    func testAScrollingBoxAsTallAsItsRowsEndsAtTheFoot() throws {
+        let stage = PlexampSkinStage(skin: try PlexampSkin(package: PlexampSkinPackage(url: URL(fileURLWithPath: "/foot.json"), name: "Foot", json: ["format": 0, "name": "Foot", "scale": false, "queueAt": "right", "root": ["type": "box", "style": ["flex": 1]],
+                               "below": ["type": "box", "style": ["paddingBottom": 24], "children": [
+                                   ["type": "box", "scrolls": true, "children": [
+                                       ["type": "repeat", "of": "queue", "item": ["type": "box", "style": ["height": 40]]]]]]]], root: nil)))
+        stage.content.queue = (0..<50).map { .init(title: "\($0)", artist: "", album: "", duration: 60, rating: -1, albumID: 1, artistID: 1, cover: nil) }
+        _ = stage.frame(window: CGSize(width: 1_000, height: 400), pixelRatio: 1)
+        XCTAssertEqual(try XCTUnwrap(stage.scrollsBox).frame.maxY, 376)
+        XCTAssertEqual(stage.columnScrollMax, 49 * 40 - 376, "the songs after the one playing")
+    }
+
+    /// Every skin of the corpus with its queue beside the player can scroll 50 songs.
+    func testEverySkinsColumnScrolls() throws {
+        var stuck: [String] = [], checked = 0
+        for url in try PlexampCorpus.skinURLs() {
+            let skin = try PlexampSkin(url: url)
+            let stage = PlexampSkinStage(skin: skin, shaders: nil)
+            PlexampFixture.apply(to: stage)
+            stage.content.queue = (0..<50).map { .init(title: "\($0)", artist: "A", album: "B", duration: 60, rating: -1, albumID: 1, artistID: 1, cover: nil) }
+            stage.machine.inputs["beside"] = .bool(true)
+            (stage.machine.inputs["queueLength"], stage.machine.inputs["queueLoadedAhead"]) = (.int(50), .int(47))
+            // LP counts its album's songs in its program, which the next frame lays out.
+            for _ in 0..<3 { _ = stage.frame(window: CGSize(width: 1_280, height: 800), pixelRatio: 0.5) }
+            guard stage.layout?.column != nil, stage.scrollsBox != nil else { continue }
+            checked += 1
+            if stage.columnScrollMax == 0 { stuck.append(skin.name) }
+        }
+        XCTAssertGreaterThan(checked, 0, "no corpus skin has a queue column with a scrolling box, so nothing was checked")
+        XCTAssertEqual(stuck, [])
+    }
+
     /// A design of one fixed size (`"scale": {"fit": [w, h]}`, Wheel's iPod) is drawn as large as fits,
     /// whatever the zoom: it was read at the top level, where no skin puts it, and Wheel came out at the
     /// zoom alone, 600x800 points for a 480x640 part, its iPod squeezed.
@@ -187,6 +220,9 @@ final class PlexampQueueTests: XCTestCase {
         XCTAssertEqual(m.scale, 640.0 / 594, accuracy: 1e-9, "as large as fits: the height binds")
         XCTAssertEqual(m.layoutSize.height, 594, accuracy: 1e-6)
         XCTAssertEqual(m.layoutSize.width, 480 / (640.0 / 594), accuracy: 1e-6)
+        // Under the title band it is smaller by it, or its foot is cut off (GBA SP at 960x640 in Plexamp).
+        let under = PlexampSkinMetrics.compute(["scale": ["fit": [400, 728]]], window: CGSize(width: 960, height: 640), topInset: 28)
+        XCTAssertEqual(under.scale, 612.0 / 728, accuracy: 0.001)
     }
 
     /// UI Size zooms the skin as Plexamp desktop's Font Size does: 100% is Plexamp's Normal, 0.8.

@@ -138,8 +138,8 @@ What keeps a frame cheap, in `PlexampRenderer+BackdropCache.swift` and `+Effects
 backdrop layers (box, art or shader, no transition or backdrop blur) are drawn once off-screen and copied in
 while their signature (frames, the state their keys read, the cover, shader uniforms) holds, from the second
 frame it does, so one that never stands still (Lava's) is drawn straight; a wide blur
-reuses its output while the small layer under it is byte-identical; and the beside-mode full-window
-backdrop pass is clipped to the queue column, 120 pt either side. The headless fixture has no cover, so it
+reuses its output while the small layer under it is byte-identical; and beside its queue the backdrop is
+drawn once, the window's size (`paintWindowBackdrop`), not again the player's. The headless fixture has no cover, so it
 misses a blurred-cover backdrop's cost: Canon measures 20 ms there and 13 ms live.
 
 What a large window costs is compositing pixels on the CPU (issue 1342). Crossbar full screen, 1800×1130 points at 2x
@@ -243,6 +243,9 @@ python3 -I skills/plexamp-skin-guide/scripts/oracle_compare.py "$P/run1" "$P/np-
 
 Confirm it took: `CAPTURE skins=<n> …` (name skins after the folder to capture only those), `PLEXAMP_ORACLE_RENDER skins=1 …`, and the TSV ranks every pair
 (mean difference 0–255, share of pixels off by more than 24), a sheet per pair beside it.
+
+`PLEXAMP_ORACLE_PALETTE=4b4044,670c17,760416,761320,880b1e` draws with the colours Plexamp picked from the oracle's cover, so what still
+differs isn't the palette's (P30).
 
 ### Measured from the oracle
 
