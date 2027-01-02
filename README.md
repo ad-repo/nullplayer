@@ -84,7 +84,7 @@ No Winamp, Windows Media Player, Sonique, AIMP or Plexamp skins or Audion faces 
   - HLS stations play their best-quality stream, including AES-128 encrypted ones. FairPlay-protected streams can't be played
   - The song's cover is looked up on the iTunes Store and shown in the Art window, skin album art and macOS Now Playing. Between songs you see the station's logo
   - Rate stations and sort them into folders in the Library Browser
-- Radio mixes made from your own music, for every source
+- Radio mix generation for all sources
 - Track Radio for the local library: right-click a track and choose **Start Track Radio** to queue tracks like it. It compares tags (artist, genre, year, tempo, key, grouping) and does no audio analysis
 
 ### Casting
@@ -134,15 +134,15 @@ Every window docks and snaps with the player and takes on the skin's look. Open 
 - **Waveform**: the whole track's waveform with cue points. Click to seek
 - **Equalizer Studio**: the editor for EQ profiles, with 31 faders, a 4-band parametric strip and a spectrum analyser for each channel, and live preview ([quick start](#quick-start-eq-profiles))
 - **Stream Ripper** (requires `yt-dlp` + `ffmpeg`): rips stream URLs in the background to original Opus/AAC, FLAC, MP3 or MP4 video. It has history, cover art, tag editing, `.cue` sheets made from chapters, and one-click add to the library
-- **Sonos Rooms**: a resizable room mixer with a checkbox and volume slider for each room, before and during a cast
+- **Sonos Rooms**: a resizable room mixer with a checkbox and an independent volume slider for each room, before and during a cast
 - **Play History**: a listening heatmap, top artists, shows and stations, and interactive charts by genre, source, output device and content type. It's in the Library Browser's Data tab
 - **Video Player**: plays and casts local and server movies, TV and YouTube video
 - **Compact Mode**: a menu-bar-only app with the Library Browser and a mini player, in every skin family. **Compact Window** opens the same mini player as a floating window
 
 **Windows ▸ Window Toys** turns your open windows into something else:
 
-- **Marble Mode** (⇧⌘M): 3D marbles you can toss and spin (right-drag or ⌥-drag), each still showing its window and visualizer. Double-click one to bring the windows back. ⇧⌘G plays Hoops or Bubble Pop with them
-- **Balloon Mode** (⇧⌘B): latex, foil or hot air balloons that gather at the top of the screen. Moving an Apple silicon MacBook makes a breeze that blows them about
+- **Marble Mode** (⇧⌘M): 3D marbles you can toss and spin (right-drag or ⌥-drag), each still playing its window and visualizer. Double-click one to bring the windows back. ⇧⌘G plays Hoops or Bubble Pop with them
+- **Balloon Mode** (⇧⌘B): latex, foil or hot air balloons that rise and gather at the top of the screen. Moving an Apple silicon MacBook makes a breeze that blows them about
 - **Tamagotchi Mode** (⇧⌘T): an egg with a virtual pet that eats what you play, grows up, and dies of neglect. Add your own pets in the Codex pet format
 
 Marble Mode and Balloon Mode can also start by themselves after a while idle.
@@ -488,7 +488,7 @@ Backups are stored in `~/Library/Application Support/NullPlayer/Backups/`.
 
 ## Skins
 
-NullPlayer has nine looks: Modern, Classic, Original, Original-Metal, Windows Media Player, Audion Faces, Sonique, AIMP and Plexamp 5. Right-click the player and pick one under **Skins**. It changes **live, with no restart**: playback, casting and the open playlist carry on while the windows rebuild.
+NullPlayer has nine looks: Modern, Classic, Original, Original-Metal, Windows Media Player, Audion Faces, Sonique, AIMP and Plexamp 5. Right-click the player and pick one under **Skins**. It changes **live, with no restart**: playback, casting and the open playlist carry on while the windows rebuild. **Next Skin** and **Previous Skin** (⌘] and ⌘[) step through the skins of the family on screen.
 
 The Skins menu also has:
 

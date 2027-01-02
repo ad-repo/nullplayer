@@ -65,23 +65,23 @@
 
 ### New features
 
-- **Intel build (experimental).** Intel Macs have their own download, `NullPlayer-Intel.dmg`. Please report problems at https://github.com/ad-repo/nullplayer/issues (#463).
-- **Phone Remote.** Control the player from your phone's browser: turn it on in **nullPlayer ▸ Phone Remote** and scan the code. It isn't encrypted, so use a network you trust (#1273).
+- **Intel build (experimental).** Intel Macs have their own download, `NullPlayer-Intel.dmg`. Please report any problems (#463).
+- **Phone Remote.** Control the player from your phone's browser, on a network you trust: **nullPlayer ▸ Phone Remote ▸ Allow Phone Remote** (#1273).
 - **Marble Mode.** Your windows turn into glass marbles you can toss around: **Windows ▸ Marble Mode** (#1281).
 - **Tamagotchi Mode.** The player becomes an egg with a pet that lives on what you play: **Windows ▸ Tamagotchi Mode** (#1286).
 - **YouTube channels as cards.** Browse channels and their videos as picture cards in the library's Flow and Tiles views (#1280).
-- **Open Playlist in every skin.** Right-click a playlist window to play one of your library's playlists (#1255).
+- **Open Playlist in every skin.** Right-click a playlist window to replace the queue with one of the playlists from your library's source (#1255).
 - **A CD for missing album art.** Items with no art show a CD, or a picture you pick in **Libraries ▸ Missing Album Art** (#1263).
 - **Windowshade mode for Classic skins.** Double-click a title bar to roll the window up into a thin strip (#1310).
-- **Tooltips in Classic skins.** Point at a button or slider to see what it does and its shortcut (#1314).
+- **Tooltips in Classic skins.** Point at a button or slider to see what it does, with its key where it has one, and a slider's value (#1314).
 
 ### Fixes and improvements
 
 - The song playing on a radio station shows in every kind of skin and in Control Center (#1262).
 - The mouse wheel over the player changes the volume in every kind of skin (#1336).
-- Visualizations draw in virtual machines, except NullPlayer-Fractal and NullPlayer-Fluid, which need a graphics processor (#1282).
+- Visualizations draw in virtual machines at a reduced size, except NullPlayer-Fractal and NullPlayer-Fluid, which need a graphics processor (#1282).
 - AVS presets that use Color Map have the right colours, and Geiss draws smooth left and right waves (#1345).
-- Fixed a graphics error in the Spectrum Analyzer's vis_classic mode (#463).
+- Fixed an internal graphics error in the Spectrum Analyzer's vis_classic mode (#463).
 - The library's Folders tab shows covers (#1259).
 - Reflections in the library's Flow screen fade the right way.
 - Two playlists saved to a server at almost the same time both show up in the list (#1255).
@@ -91,9 +91,9 @@
 - Select several tracks in the playlist with Shift-click or ⌘-click, and delete them together (#1290).
 - Long playlists no longer slow the skin down (#1335).
 - The settings pages in Bento, Big Bento and Winamp Modern open properly (#1345).
-- Some older skins show the volume as you change it, and their equalizer button works (#1345).
+- Some older skins now show the volume as you change it, and a few have a working equalizer button (#1345).
 - Curly quotes, long dashes and letters such as ø show in song titles (#1333).
-- Text has the same size and position as in Winamp (#1266).
+- Some text that was too small or sat too high now matches Winamp (#1266).
 
 #### ClassicPro skins
 
@@ -109,13 +109,14 @@
 - Backgrounds, analyzers, glows and covers that were missing now show (#1308, #1309, #1342).
 - Zooming, resizing and full screen are smooth (#1342).
 - Visualizers glide with the bass instead of jumping (#1312).
-- The cover always matches the song, and is looked up online if the file has none (#1311, #1343).
+- Skins that add an effect to the cover no longer get stuck on an earlier song's (#1311).
+- Files with no art of their own show a cover found online (#1343).
 - Track-change effects start from the last cover, and don't play between songs that share one (#1344).
 - The seek bar and volume have round handles, and Blades 360 has its own colours (#1307).
 
 #### AIMP skins
 
-- About 100 AIMP 2 skins can now be made taller, and window edges are easier to grab (#1296).
+- Most AIMP 2 skins (about 100) can now be made taller, and window edges are easier to grab (#1296).
 - Double-click an effect slider to reset it (#1299).
 - Skins with large pictures draw faster (#1295).
 - CyberLink PowerPlayer keeps its title bar, keys and Mini Player (#1299).
