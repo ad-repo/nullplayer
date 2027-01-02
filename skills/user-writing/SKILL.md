@@ -14,7 +14,7 @@ what stopped being broken. Write the way you would tell a friend who uses the ap
 - **Start with the result**: what the user can do or see now.
 - **Leave out** lists of skins, before-and-after, how it works, and detail the issue already has. Name a
   skin only when the fix is about that skin alone.
-- **End with the issue number**, `(#1234)`. If an entry already covers your change, add your number to it.
+- **End with the issue number**, `(#1234)`. Every fix or feature gets an entry of its own.
 - **New features** open with a bold name. Fixes have no bold lead.
 - Skin entries go under their family's `####` heading.
 

@@ -47,7 +47,12 @@ if __name__ == "__main__":
         sys.exit()
     default = Path(__file__).resolve().parent.parent / "CHANGELOG.md"
     path = Path(sys.argv[1]) if len(sys.argv) > 1 else default
-    bad = problems(path.read_text(encoding="utf-8"))
+    try:
+        text = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as error:
+        print(f"{path}: cannot read the changelog ({error})")
+        sys.exit(2)
+    bad = problems(text)
     for number, why in bad:
         print(f"{path.name}:{number}: {why}")
     sys.exit(1 if bad else 0)
