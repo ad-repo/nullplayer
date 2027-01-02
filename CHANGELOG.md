@@ -4,136 +4,62 @@
 
 ### New features
 
-- **Balloon Mode.** **Windows ▸ Window Toys ▸ Balloon Mode** (⇧⌘B) turns every open window into a balloon with the window live on its
-  front (a still picture with Reduce Motion on; a video stays blank), which floats to the top of the screen. Toss them around; double-click one and the windows come back. **Balloon
-  Style** picks Latex, Foil or Hot Air, **Helium Lift** how fast they rise, and **Inflation** how high they
-  float, or a different height for each. On Apple silicon MacBooks moving the Mac makes a
-  breeze that blows them about in three dimensions, stronger the faster it moves (#1359).
-- **Games in Marble Mode.** **⇧⌘G** drops the marbles and starts **Hoops**; again goes to **Bubble Pop**, and then to none. In Hoops you toss a marble
-  through a hoop that moves after each basket; off a wall it counts double. In Bubble Pop each bubble more in the
-  same toss is worth 100 more. Baskets and pops go off with sparks and big words, under an arcade scoreboard that keeps your hi-score. There is no clock. They are also under **Marble Mode ▸ Game** and in a marble's right-click menu (#1367).
-- **Plexamp skins can leave their box.** Pick a **Shape** in the player's right-click menu, the Windows menu, or with the button that
-  appears over the player, or step through them with ⌥⌘] and ⌥⌘[. **Unboxed** puts the skin's own objects straight on the desktop.
-  **Song-shaped** draws the track's loudness round the player, and seeks. **Solid** is a thick slab with the queue on its back, and **Gatefold**
-  a record sleeve that opens, folds both ways and turns in your hand, with the artist and title down its spine when shut. **Diorama** stands the player out from a board you can turn, and **Scatter** cuts it into pieces to
-  put where you like, or close. One choice goes for every Plexamp skin that can take it, or give each its own (#1369).
-- **Lyrics in Plexamp skins.** Skins that show lyrics now do, such as PS2 Crystal Clock, with each word lit as it is sung when the lyrics
-  are timed by the word. Press the skin's **Lyrics** key to put them up; scroll to read ahead, and click a line to go to it (#1392).
-- **Your library in Plexamp skins.** Skins that list albums now do, such as Wii Music Channel: the latest added, more by the artist
-  playing and, on Plex, what sounds like the album playing. Skins can list artists, songs and genres too, and have library pages you go
-  into and back out of, with a key or Escape. Shelves of covers slide under the wheel, a trackpad or a drag, and have scroll bars. They come from the library the browser shows; click one to open it there (#1392).
-  On Plex they can go by style and mood and show artists like the one playing, and a skin can list every song. Skins show the playing album's and
-  artist's own numbers and stars, and its keys rate them (#1418). Skins with a Related page, such as Hard Bop and Metronome, fill it on
-  Plex: songs that sound like the one playing, and songs by its artist and similar ones, with keys to queue them (#1431). Skins that list every song or artist of a big Plex library now have them all, and a row's play count
-  goes up when its song ends (#1432). With Plex, skins such as Hard Bop, Metronome and
-  Contact show the artist's own picture instead of the album cover (#1434).
-- **Plexamp skins make their sounds.** Skins such as Tape and Silverline click under their keys and dials. **Skins ▸ Plexamp 5 ▸ Skin
-  Sounds** turns them off (#1418).
-- **Plexamp skins up to engine level 41** (Plexamp 5.1.0-beta.6) are supported; it was level 35 (#1418).
-- **Names in Plexamp skins are links.** Click the artist, the title or the album in skins such as Shelf to open it in the library. Where a song lists its artists one by one (local files, Subsonic, Jellyfin, Emby), each opens their own; Plex keeps "A feat. B" as one name. Skins that name the playlist you are playing open it
-  the same way, and those that show how often a song was played now know it for a server's songs. A long title that
-  slides holds still while the pointer is on it. Swiping a song out of the queue now works on every skin's list and looks as it does in Plexamp (#1418).
-- **A new skin with each song.** **Skins ▸ Change Skin with Each Song** changes to another of your skins, of any family,
-  when a new song starts: **In Order** or **Random**. **Favorites Only** keeps it to the ones you starred. Off by default (#1364).
+- **Balloon Mode.** Turn your open windows into balloons that float up the screen: **Windows ▸ Window Toys**, or ⇧⌘B (#1359).
+- **Marble Mode games.** Shoot hoops or pop bubbles with your marbles. Press ⇧⌘G to start (#1367).
+- **Change Skin with Each Song.** Get a new skin whenever the song changes, from all your skins or just your favorites (#1364).
+
+#### Plexamp skins
+
+- **Shapes.** Take a skin out of its box, fold it like a record sleeve, or cut it into pieces. Right-click the player and pick a **Shape** (#1369).
+- **Lyrics.** Skins with a lyrics screen now show them. Click a line to jump to it (#1392).
+- **Your library.** Browse your music inside skins that support it, with star ratings and, on Plex, related songs (#1392, #1418, #1431, #1432).
+- **Clickable names.** Click an artist, title, album or playlist to open it in the library (#1418).
+- **Skin sounds.** Some skins click when you press their keys. You can turn this off in **Skins ▸ Plexamp 5** (#1418).
+- **Newer skins.** Skins up to engine level 41 now work (#1418).
 
 ### Fixes and improvements
 
-- **Window Toys.** Marble Mode, Balloon Mode and Tamagotchi Mode are together under **Windows ▸ Window Toys**, and in the player's
-  right-click menu, with the one that is on ticked. ⇧⌘T now turns the player into the Tamagotchi. Right-click a marble, a balloon
-  or the egg for its own menu; the player's menu is under **NullPlayer** there (#1359).
-- **Winamp Modern skins:** the mute button in Quinto Black CT and GrayZ brings the sound back on the second click, where it stayed
-  at 0 (#1412).
-- **The skin you pick last stays.** Picking one while another was still being added or removed could bring back the wrong skin at the next
-  launch, or the built-in player at once. In Audion, Sonique, AIMP, Plexamp and Windows Media Player skins (#1424).
-- **The Equalizer keeps its size under a Plexamp skin.** Docked under the player, it came back as wide as the player after a
-  restart (#1429).
-- **Spectrum Analyzer:** the vis_classic mode moves with the music again. In 1.2.0 it showed its background and no bars (#1363).
-- **Plexamp skins:** swiping to the queue is smooth on heavy skins, where Bleeding Edge drew about 4 frames a second, and pulling
-  the player down no longer shows a black bar above it (#1369).
-- **Dials in Plexamp skins turn the right way.** A strip, such as Contact's lens rings, follows a drag along it, where it went
-  the wrong way or didn't move. A ring steps as finely as its skin asks, a click wheel turns from its keys too, and a dial that
-  rates the track does.
-- **Hard Bop** (Plexamp skin) no longer crashes NullPlayer in full screen, and prints its covers and titles in the cover's
-  colours, where they came out nearly white (#1388).
-- **Text in Plexamp skins stays on its line.** A label too long for its place is cut with "…", as in Plexamp, where NullPlayer ran it
-  on below. Vice Neon's clock no longer has a stray digit under it, and its keys show their own symbols (#1387).
-- **Plexamp skins you drag and play now work.** Solitaire Amp deals and moves its cards, and Vinyl's arm drops on the record where you
-  let it go, or lifts off to pause. Other skins with parts to drag answer the mouse too (#1390).
-- **Keys in Plexamp skins are pressed where they are drawn.** In Amp Hero and other skins that shrink or move their keys, a click
-  landed on another key or on none (#1389).
-- **Text in Plexamp skins sits where Plexamp puts it.** Lines are no longer rounded up to a whole point apart, and letters a skin turns or
-  shrinks, as in Raygun and Haight, line up as in Plexamp.
-- **Plexamp skins no longer stutter while music plays.** Starline Terminal's analyzer and blinking cursor stalled for up to a third of a
-  second at a time, as the skin was taken to be standing still. Other skins with a blocky or slow display run smoothly too. A skin's scope
-  now follows the music, where it stood still between ten updates a second (#1386).
-- **The queue sits where Plexamp puts it.** With **Side by side** on, it stays beside the player in a tall window too where there is room, and is
-  as wide as the skin asks. Amp Hero, TT Yellow and others keep it below, as they do in Plexamp.
-- **Plexamp skins are laid out more like Plexamp.** Captions no longer drift apart line by line, a skin's own margins count under the
-  window's buttons, and a skin with a close key of its own no longer gets a second one. Crossbar's FLAC badge is back beside its caption.
-  Shuffle and repeat are in line with the other keys in twenty-two skins, Kaleido, Tracer and Vinyl among them, where they hung over the edge, and have
-  Plexamp's icons, with a dot under one that is on.
-- **Long titles in Plexamp skins slide.** In many skins a title set to slide was cut with "…" and stood still. Hebrew and Arabic
-  slide, and light up as they are sung, from their right (#1392).
-- **Plexamp skins are drawn much closer to Plexamp.** Words stand in the middle of their boxes and in Plexamp's own faces, outlines and shadows
-  fall where they should, and icons fill their keys. Keys that can do nothing, such as Next with nothing queued, are faded. Volume
-  knobs turn with a drag up or down, and a sideways scroll turns a dial. A film strip, such as Contact's, slides sideways only (#1418).
-- **Plexamp skins open in place.** A skin that keeps still as its window comes back, from the Dock, from hiding or from
-  behind another window, now does, where it animated each time.
-- **NullPlayer's other windows follow Plexamp skins.** They take the colours a skin takes from the cover, as the skin does (#1369).
-- **Plexamp skins remember what you switch with their buttons.** In many skins, buttons that change the skin itself, such
-  as one that shows the cover in place of the plots or picks a colour scheme, now stay as you left them after a restart
-  or after wearing another skin (#1357).
-- **Classic skins that leave out some of their pictures:** the balance slider is drawn like the skin's volume slider, where
-  it was a plain blue bar, and the equalizer is the built-in Silver skin's, where it was a plain window whose buttons
-  had no names (#1351).
-- **Winamp Modern skins:** the player keeps its size across a restart at any UI Size. Above 100% it opened larger each
-  time. A library page left closed stays closed, so Big Bento no longer expands at launch (#1350).
-- **Media Player skins:** UI Size stays as you set it when you change to one from another kind of skin, where it fell to 100%
-  for that skin and every one after it. Above 100% the player no longer opens larger, and the skin's other windows no longer
-  open lower, at each launch (#1374).
-- **Bento and Big Bento:** the dividers between the player, the song info and the playlist can be dragged, and
-  Big Bento's song info is no longer cut off at the bottom. The song title no longer runs past its display's edge (#1349).
-- **Winamp Modern skins show their own colours.** Colour themes are worked out as Winamp does it: MMD3's display is bright orange, where
-  it was a dark mustard, and Winamp Modern Holiday 2005 and Quinto Black CT have their own greens, reds and yellows. Other skins
-  can look different once you pick another of their colour themes. The playlist of MMD3 and the ZDL skins has the skin's own background
-  too, where MMD3's was black. Minima is light blue with a navy display, where it was lilac and black (#1409).
-- **Winamp Modern:** the song title is centred in its display, where it sat 5 px too far right (#1349).
-- **AIMP skins:** closer to AIMP in three more places (#1404):
-  - The time left has its minus sign, as in `-00:50`, in the 90 or so skins that show it and have room for it.
-  - Fixed labels show while nothing plays. The side lists in J.R Black on Black and J.R ThunderStorm were only icons.
-  - CYBERWAVE, Nexus, Singularity, ICS AIO and Antares keep their size. Dragging an edge only added empty space.
-- **AIMP skins:** windows open and size as they should:
-  - iTunes10 and 35 other skins open with room for about ten tracks. They opened too short to show one (#1377).
-  - M5's Mini Player keeps its height, and shows the title once however wide it is (#1384).
-  - LP's window no longer offers to grow taller, which only added empty space. It still gets wider, as in AIMP (#1382).
-- **AIMP skins:**
-  - Clocks stay inside their frames. Clocks in Luminescence, Kvadro, Magmatic 2 and Andro AIO ran off to the right of theirs (#1383).
-  - Luminescence's playlist panel is filled in; it had a see-through square (#1383).
-  - J.R ThunderStorm's right edge is whole. It had two gaps beside the playlist (#1380).
-  - JD_Vifaru opens. One oversized picture kept the whole skin from loading (#1381).
-  - The playing title is no longer written over other text in skins that ask for none there, such as Pandemic AIO
-    Simple's header (#1385).
-  - Text on a menu button opens the button's menu: Open, Edit, Options, View and Help in J.R Black on Black, and the
-    equalizer presets in many others. A click on the text moved the window, or opened Finder on View (#1379).
-- **AIMP skins:** labels and pages stay in their places (#1352):
-  - A label too long for its box ends in "..." as it does in AIMP. It ran over what was beside it, such as the
-    last frequencies of Groover's equalizer.
-  - Groover's pages fill the window beside its sidebar. Now playing and the playlist were pushed to the right,
-    behind a wide blank strip. In Red Bias the cover sits beside the track info, as in AIMP.
-  - A window keeps the size you gave it when you turn to another page, and stays maximized. Groover's window
-    jumped to a different size on each page.
-  - Red House's playlist sits right under the deck. A blank strip as tall as the cover split them while a cover showed.
-- **A Plexamp skin that can't be loaded says why.** Picking one that needs a newer Plexamp engine than NullPlayer
-  supports, or that is damaged, showed the default skin with no reason given (#1392).
-- **Player keys in Winamp Modern and Windows Media Player skins.** **B** and **Z** skip to the next and previous
-  song there as in every other skin, and **Space**, **X**, **C**, **V**, **Return**, **S**, **R**, **L**, **E** and **P** work
-  too. A skin's own keys, and those of a film or visualization it shows, still come first. In a Windows Media Player
-  skin **Space** and **Return** no longer press the control you clicked last, only one you reached with **Tab** (#1360).
-- **Next and Previous skip a film playing in NullPlayer 10 seconds in Windows Media Player skins**, as in Classic and
-  Winamp Modern skins. The skin's buttons, and **B** and **Z**, started another song behind the film (#1360).
-- **The keys work right after changing skins.** Changing to a Winamp Modern skin from another one, to an AIMP skin with
-  the playlist, library or equalizer open, or to a Windows Media Player skin with the playlist or equalizer open, left
-  the player's keys dead until you clicked the player (#1360).
+- Marble Mode and Tamagotchi Mode have moved to **Windows ▸ Window Toys** (#1359).
+- The skin you pick last is the one you get, even if you switch quickly (#1424).
+- The Spectrum Analyzer's vis_classic mode moves with the music again (#1363).
+- Single-key shortcuts such as Space, B and Z now work in Winamp Modern and Windows Media Player skins, and right after you change skins (#1360).
+- Next and Previous skip 10 seconds in a film when you use a Windows Media Player skin (#1360).
+
+#### Plexamp skins
+
+- Fonts, shadows and text placement now match Plexamp much more closely (#1387, #1418).
+- Animation and swiping are smoother (#1369, #1386).
+- Buttons, dials and draggable parts respond properly (#1389, #1390, #1418).
+- Long titles scroll instead of being cut off (#1392).
+- Skins remember the choices you make with their buttons (#1357).
+- On Plex, skins that show the artist use their own picture (#1434).
+- NullPlayer's other windows match the skin's colours (#1369).
+- The Equalizer keeps its size after a restart (#1429).
+- Fixed a crash in full screen with Hard Bop (#1388).
+- If a skin can't be loaded, NullPlayer tells you why (#1392).
+
+#### Winamp Modern skins
+
+- Skin colours now match Winamp (#1409).
+- The player keeps its size after a restart, and a library page you closed stays closed (#1350).
+- You can drag the dividers in Bento and Big Bento, and song info is no longer cut off (#1349).
+- Fixed mute buttons that wouldn't turn the sound back on (#1412).
+
+#### Windows Media Player skins
+
+- UI Size no longer resets when you change skins, and windows keep their size and place after a restart (#1374).
+
+#### AIMP skins
+
+- Windows open at a usable size and resize properly (#1352, #1377, #1382, #1384, #1404).
+- Clocks, labels and titles no longer run over their frames or other text (#1352, #1383, #1385, #1404).
+- Time remaining shows its minus sign (#1404).
+- Clicking the text on a menu button opens its menu (#1379).
+- Fixed gaps in some skins, and one that wouldn't open (#1380, #1381, #1383).
+
+#### Classic skins
+
+- Skins with missing pictures get a proper balance slider and equalizer (#1351).
 
 ## 1.2.0
 
