@@ -6,7 +6,7 @@
 
 
 
-  <h1 align="center">NullPlayer. Your media. Your backend. Your home devices. Your UI.</h2>
+  <h1 align="center">NullPlayer. Your media. Your backend. Your home devices. Your UI.</h1>
 
 
 
@@ -27,153 +27,202 @@ https://github.com/user-attachments/assets/46c1192c-cc57-4531-89b2-dbbb5e253a63
 
 ## Features
 
-NullPlayer is 100% open source and built as a clean-room effort; no Winamp, WACUP, or Windows Media Player source code has been copied or viewed
+NullPlayer is an open source music and video player for macOS. It plays your local files, media servers, internet radio and YouTube, casts to the speakers and TVs in your home, and wears skins made for Winamp, Windows Media Player, Sonique, AIMP, Plexamp and Audion.
 
-NullPlayer is the **first macOS player to render Winamp ClassicPro and Winamp 5 (`.wal`) skins**, letting you run all Winamp skin types on macOS while enjoying modern media ecosystem support
+[Install](#installation) · [Skins](#skins) · [EQ profiles](#eq-profiles-and-eq-cast) · [Command line](#cli-mode) · [Build from source](#building-from-source)
 
-NullPlayer is also the **first macOS player to render Windows Media Player (`.wmz`) skins**, from WMP 7, 7.1, XP (8), 9, 10, 11 and 12. It supports their views, JScript, EQ, SRS and visualizer controls, all driving NullPlayer's playback engine. Skin scripts run sandboxed in an isolated JavaScriptCore context with no ActiveX, registry, shell, DLL, plug-in or HTML access.
+NullPlayer is:
 
-NullPlayer is also the **first macOS and only open-source engine capable of rendering Sonique (`.sgf`) skins**: Sonique 1.x skins in all three of Sonique's modes (navigator, mid and small), with the navigator's visual mode screen and equalizer drawer, checked against real Sonique 1.96 skin by skin.
+- the **first macOS player to render Winamp ClassicPro and Winamp 5 (`.wal`) skins**, so it runs every type of Winamp skin
+- the **first macOS player to render Windows Media Player (`.wmz`) skins**
+- the **first macOS and only open-source engine capable of rendering Sonique (`.sgf`) skins**
+- the **first macOS and only open-source engine capable of rendering AIMP skins** (`.acs5`, `.acs4`, `.acs3` and AIMP 2's `.acs`)
 
-NullPlayer is also the **first macOS and only open-source engine capable of rendering AIMP skins** (`.acs5`, `.acs4`, `.acs3` and AIMP 2's `.acs`): their forms, pictures and FastScript scripts, with the deck, playlist, equalizer and library windows driving NullPlayer's playback engine, checked against real AIMP 5.40. Skin scripts are untrusted input and run off the main thread on a bounded budget.
+It is 100% open source and built as a clean-room effort; no Winamp, WACUP, or Windows Media Player source code has been copied or viewed.
 
-NullPlayer is not affiliated with, endorsed by, or connected to Winamp, Nullsoft, Microsoft, Winamp Group SA, Llama Group, Radionomy Group, Jamendo, Hotmix, Bridger, SHOUTcast, Sonos, Plex, WACUP, Emby, Jellyfin, Google, Panic, AIMP or anyone else
+NullPlayer is not affiliated with, endorsed by, or connected to Winamp, Nullsoft, Microsoft, Winamp Group SA, Llama Group, Radionomy Group, Jamendo, Hotmix, Bridger, SHOUTcast, Sonos, Plex, WACUP, Emby, Jellyfin, Google, Panic, AIMP or anyone else.
 
-No Winamp, Windows Media Player, Sonique, AIMP or Plexamp skins or Audion faces are distributed with the project, apart from the default `.wal` skin, [iTunes Miniplayer](https://github.com/spacecowgoesmoo/Old-iTunes-Miniplayer), shipped with its author's permission
+No Winamp, Windows Media Player, Sonique, AIMP or Plexamp skins or Audion faces are distributed with the project, apart from the default `.wal` skin, [iTunes Miniplayer](https://github.com/spacecowgoesmoo/Old-iTunes-Miniplayer), shipped with its author's permission.
 
-### General Features
+### Playback and sound
+
+- Gapless playback, and Sweet Fades: a configurable crossfade, or fade out only
+- Fade on pause and resume, volume normalization, and play speed from 0.25× to 4×
+- Reference Tuning: 432 Hz, 440 Hz or custom
+- Equalizer with 21 bands in Original and Original-Metal skins, and 10 in Classic and Modern
+- [EQ profiles](#quick-start-eq-profiles): 31-band curves with separate left and right channels and a parametric stage. Assign one to a track, album or artist and it applies whenever that music plays
+- Effects in **Playback ▸ Effects**:
+  - Echo, Reverb, Flanger and Chorus, each with its own window of sliders and presets you can save
+  - SRS inspired enhancements: WOW stereo widening and TruBass low-frequency enhancement, with a Headphones profile for TruBass
+- Recording, in skins that have a Record key, such as AIMP skins (requires macOS 14.2+ and `ffmpeg`):
+  - Records whatever NullPlayer plays, with the EQ and effects, to MP3, AAC, FLAC or Apple Lossless
+  - Has an optional cassette effect. Set it up in the player menu's **Recording** submenu
+
+### Formats
+
+- Audio: MP3, FLAC, AAC, WAV, AIFF, ALAC, OGG, Opus (`.opus` and in `.m4a`)
+- Video: MKV, MP4, MOV, AVI, WebM, HEVC (VLCKit/libVLC)
+- `.cue` sheets: play a cue/flac as separate tracks without splitting the file, or split it into tagged files on import
+
+### Library and servers
 
 - Library browser for Plex, Jellyfin, Emby, Navidrome/Subsonic, YouTube and local files, with List, Cover Flow and Tiles views
-- 21-band EQ (Original/Original-Metal) and 10-band EQ (Classic, Modern)
-- [EQ profiles](#quick-start-eq-profiles) — saved 31-band EQ curves with separate left and right channels and a parametric stage, assigned to tracks, albums or artists and applied whenever they play
-- [EQ Cast](#quick-start-eq-cast) — casts to Sonos and Chromecast with the track's EQ profile applied, by rendering the track with its profile first
-- Gapless + Sweet Fades (configurable crossfade, or fade out only), fade on pause/resume, volume normalization, play speed (0.25×–4×), and Reference Tuning (432/440 Hz/custom)
-- Audio effects in **Playback ▸ Effects**:
-  - Echo, Reverb, Flanger and Chorus, each with its own window of sliders and saveable presets
-  - SRS inspired enhancements: WOW stereo widening and TruBass low-frequency enhancement plus a Headphones profile for TruBass
-- Stream Ripper — a window that rips stream URLs in the background to original Opus/AAC, FLAC, MP3, or MP4 video, with history, cover art, `.cue` sheets from chapters, tag editing, and one-click add to the library (requires `yt-dlp` + `ffmpeg`)
-- Recording — in skins that support recording (such as AIMP skins), the Record key records whatever NullPlayer plays, with the EQ and effects, to MP3, AAC, FLAC or Apple Lossless, with an optional cassette effect; set it up from the player menu's **Recording** submenu (requires macOS 14.2+ and `ffmpeg`)
-- Intelligent radio mix generation for all sources
-- Track Radio for the local library — right-click a track and choose **Start Track Radio** to queue tracks like it, scored from its tags (artist, genre, year, tempo, key, grouping) with no audio analysis
-- Cast to Sonos (multi-room), Chromecast, DLNA, and AirPlay — local files, server streams, and radio
-- Play on another Plex player — hand your Plex queue to Plexamp or Caldera on the network, which plays it from the server by itself and carries on when NullPlayer quits
-- Cast Visualization — send the running visualization and the music live to a Chromecast or DLNA TV at 720p, 1080p or 4K, 30 or 60 fps (macOS 14.2+)
-- Sonos content filtering for unsupported lossless formats and improved playlist support
-- Sonos Rooms window for picking cast rooms and setting each room's volume individually
-- Drag-and-drop, macOS Now Playing integration, and [Discord Music Presence](https://github.com/ungive/discord-music-presence)
-- Keyboard: ←/→ seek 5 seconds and ↑/↓ set the volume in every skin's main window; ⌘-arrows step the visualization and its presets; ⇧⌘M drops the windows as marbles and brings them back; ⇧⌘B does the same with balloons, and ⇧⌘T with the Tamagotchi
-- **Check for Updates…** in the nullPlayer menu
-- Control from outside the app:
-  - Headless CLI for querying libraries, playback, and routing to local outputs or cast devices, full color terminal cover art rendering
-  - MCP server (**nullPlayer ▸ MCP Server**, off by default, local connections only): Claude or another MCP client can play, search, queue, set the EQ and effects, change skins and recommend music
-  - Phone remote (**nullPlayer ▸ Phone Remote**, off by default, paired phones only): scan a QR code to play, search, queue, shuffle and set the sleep timer from a phone's browser
-
-### Backend Support
-
-- Server integration for Plex, Jellyfin, Emby, YouTube and Navidrome/Subsonic with scrobbling
-- Local media library with metadata parsing, editing, and management
-  - With the **Write tags to file** checkbox ticked, Edit Tags also saves changes into the file, not just the library
-  - Watch folders update the library within seconds when files change in Finder, with no rescan
-  - Local `.m3u`, `.m3u8` and `.pls` playlists, Windows players' included, can be added on their own and are listed in the **Plists** tab
-- Mixed playlists — combine tracks or video from any sources (local, Plex, Jellyfin, Emby, Subsonic/Navidrome, radio, movies, YouTube) into a single playlist
+- Plex, Jellyfin, Emby and Navidrome/Subsonic servers, with scrobbling
+- Local library that reads, edits and manages your files' metadata:
+  - Tick **Write tags to file** in Edit Tags to save changes into the file as well as the library
+  - Watch folders pick up changes made in Finder within seconds, with no rescan
+  - Add `.m3u`, `.m3u8` and `.pls` playlists on their own, including ones made by Windows players. They're listed in the **Plists** tab
+- Playlists that mix tracks and video from any source: local, Plex, Jellyfin, Emby, Subsonic/Navidrome, radio, movies and YouTube
   - Drag tracks to reorder them (Classic, Original and `.wal` playlists)
-  - Right-click ▸ **Show Artist** / **Show Album** chooses what each row shows
-  - In an AIMP skin's playlist, right-click ▸ **Show Track Details** switches between AIMP's detailed two-line rows and plain one-line ones
-- Internet radio — Shoutcast/Icecast and HLS (`.m3u8`) stations with live metadata and auto-reconnect
-  - HLS stations play their best-quality stream, AES-128 encrypted ones included (FairPlay-protected streams cannot)
-  - The playing song's cover, looked up on the iTunes Store, shows in the Art window, skin album art and macOS Now Playing, with the station's logo between songs
+  - Right-click ▸ **Show Artist** / **Show Album** to choose what each row shows
+  - In an AIMP skin's playlist, right-click ▸ **Show Track Details** to switch between AIMP's detailed two-line rows and plain one-line ones
+- YouTube: search, subscribe to channels, browse uploads, and download audio (FLAC/ALAC/MP3/AAC/Opus) or video up to 4K, ad-free (requires `yt-dlp` + `ffmpeg`)
+
+### Radio
+
+- Internet radio from Shoutcast/Icecast and HLS (`.m3u8`) stations, with live song titles and auto-reconnect
+  - HLS stations play their best-quality stream, including AES-128 encrypted ones. FairPlay-protected streams can't be played
+  - The song's cover is looked up on the iTunes Store and shown in the Art window, skin album art and macOS Now Playing. Between songs you see the station's logo
   - Rate stations and sort them into folders in the Library Browser
-- YouTube as a library source — search and subscribe to channels, browse uploads, download audio (FLAC/ALAC/MP3/AAC/Opus) or video up to 4K ad-free (requires `yt-dlp` + `ffmpeg`)
+- Radio mix generation for all sources
+- Track Radio for the local library: right-click a track and choose **Start Track Radio** to queue tracks like it. It compares tags (artist, genre, year, tempo, key, grouping) and does no audio analysis
+
+### Casting
+
+- Cast local files, server streams and radio to Sonos (multi-room), Chromecast, DLNA and AirPlay
+- Sonos: pick rooms and set each room's volume in the Sonos Rooms window. Lossless formats that Sonos doesn't support are filtered out, and playlist support is improved
+- [EQ Cast](#quick-start-eq-cast): cast to Sonos and Chromecast with each track's EQ profile applied, by rendering the track with its profile first
+- Play on another Plex player: hand your Plex queue to Plexamp or Caldera on your network. It plays straight from the server and carries on when NullPlayer quits
+- Cast Visualization: send the running visualization and the music live to a Chromecast or DLNA TV at 720p, 1080p or 4K, 30 or 60 fps (macOS 14.2+)
+
+### Control
+
+- Keyboard, in every skin's main window:
+  - ←/→ seek 5 seconds and ↑/↓ set the volume
+  - ⌘-arrows step through visualizations and their presets
+  - ⇧⌘M turns the windows into marbles and back, ⇧⌘B does the same with balloons, and ⇧⌘T with the Tamagotchi
+- macOS Now Playing, drag-and-drop, and [Discord Music Presence](https://github.com/ungive/discord-music-presence)
+- [Command line](#cli-mode): search libraries, play, and send music to local outputs or cast devices without opening the app, with full color cover art in the terminal
+- MCP server (**nullPlayer ▸ MCP Server**, off by default, local connections only): lets Claude or another MCP client play, search, queue, set the EQ and effects, change skins and recommend music
+- Phone remote (**nullPlayer ▸ Phone Remote**, off by default, paired phones only): scan a QR code to play, search, queue, shuffle and set the sleep timer from a phone's browser
+- **Check for Updates…** in the nullPlayer menu
 
 ### Skin System Support
 
-- Classic mode: full `.wsz` Winamp 2.X skin support with window snapping and docking; scroll over the main window to step the volume 5%, or over the balance slider to step the balance 10%; drag the bottom-right corner (⌥-drag an Audion face) to scale the player 50–300%, with optional xBR **UI Size ▸ Smooth Pixel Art**
-- Winamp Modern (`.wal`) skin support (Winamp 5.X and ClassicPro); the ClassicPro Windows plug-in engine is extracted from the user-supplied installer and runs natively on macOS
-  - **cPro-Cube** (**Skins ▸ cPro-Cube**): six ClassicPro skins on the faces of a 3D cube; drag or press ⌘-arrow to turn it, and every face keeps playing
-  - Click a skin's time readout to switch between elapsed and remaining
-- Original mode: JSON-based skin system with color theming, custom assets, procedural backgrounds, and bloom effects and full skinning documentation for authors
-- Original-Metal mode: seven brushed-metal finishes with backlit LCD displays
-- Windows Media Player mode: the only Mac player that runs WMP 7–12 `.wmz` skins, loaded through a bounded, isolated engine with a sandboxed JScript runtime; import, select, remove, and switch views from **Skins > Media Player**, or fall back to a built-in unskinned player
-- Panic Audion faces: the 2021 face archive, drawn by a port of Panic's own FaceKit viewer and checked against it face by face; every face button drives NullPlayer, and its windows take their colours from the face. Install and select from **Skins > Audion Faces**
-- Sonique 1.x `.sgf` skins: all three modes (navigator, mid and small) drawn from the skin, with the navigator's visual mode screen and equalizer drawer; checked against real Sonique 1.96 skin by skin. Install and select from **Skins > Sonique**
-- AIMP skins (`.acs5`, `.acs4`, `.acs3`, `.acs`): AIMP 3, 4 and 5 skins and AIMP 2's, drawn from the skin with its scripts running; the deck, playlist, equalizer and library windows drive NullPlayer, checked against real AIMP 5.40. Install and select from **Skins > AIMP**
-- Plexamp 5 skins (`.plexampskin`, `skin.json`): drawn from the format's published spec in one window you size freely, with the skin's own queue beside or below the player; checked against Plexamp's desktop player, with known differences tracked in `tasks/PLEXAMP_TASKS.md`. Install and select from **Skins > Plexamp 5**
-- Live skin switching. Cycle through Classic, Modern, Original, Original-Metal, Windows Media Player skins, Audion faces, Sonique, AIMP and Plexamp skins with no restart or interuption in playback. Skin menus with more than 40 skins are grouped A–Z
-- Full development harness for debugging and reverse engineering Winamp 5, ClassicPro, and Windows Media Player skins, and for checking Audion faces against Panic's FaceKit, Sonique skins against real Sonique, AIMP skins against real AIMP 5.40, and Plexamp skins against Plexamp's desktop player
-- Native nullplayer windows are themed to the host skin (brushed metal beside a metal skin), with a diagonal resize cursor at their corners in every skin family on macOS 15 and later
+Change skins at any time without a restart or a break in the music. [Skins](#skins) has the details and setup steps for each family.
 
-### Media Support
+- **Winamp Classic** (`.wsz`): full Winamp 2.X skin support, with window snapping and docking
+- **Winamp Modern** (`.wal`): Winamp 5.X and ClassicPro skins
+- **cPro-Cube**: six ClassicPro skins on the faces of a 3D cube
+- **Windows Media Player** (`.wmz`): skins for WMP 7–12
+- **Audion faces**: Panic's 2021 face archive
+- **Sonique** (`.sgf`): Sonique 1.x skins in all three modes
+- **AIMP** (`.acs5`, `.acs4`, `.acs3`, `.acs`): skins for AIMP 2, 3, 4 and 5
+- **Plexamp 5** (`.plexampskin`, `skin.json`)
+- **Original**: NullPlayer's own JSON skins, with a [full guide](SKINNING.md) for making them
+- **Original-Metal**: seven brushed-metal finishes with backlit LCD displays
 
-- Audio codecs: MP3, FLAC, AAC, WAV, AIFF, ALAC, OGG, Opus (`.opus` and in `.m4a`)
-- Video codecs: MKV, MP4, MOV, AVI, WebM, HEVC (VLCKit/libVLC)
-- `.cue` sheet support - virtual split cue/flac into ephemeral playlist items or optionally split to multiple tagged files on import
+NullPlayer's other windows match the skin you're using, with brushed metal beside a metal skin. On macOS 15 and later their corners show a diagonal resize cursor in every skin family.
 
 ### Unique NullPlayer Windows
 
-Every window docks and snaps with the player and takes on the host skin's look. Open them from the **Windows** menu.
+Every window docks and snaps with the player and takes on the skin's look. Open them from the **Windows** menu.
 
-- Visualizations — ProjectM (100 presets included), Geiss, Tripex, AVS (with preset editor), Goom, Corona and Smear ports, NullPlayer-Fractal and NullPlayer-Fluid ([details](#visualization-support))
-  - Marble Mode (**Windows ▸ Window Toys ▸ Marble Mode**): the windows turn into 3D marbles you can toss and spin (right-drag or ⌥-drag), each still playing its window and visualizer, from the menu, with ⇧⌘M or after a while idle; double-click one to bring them back. ⇧⌘G plays Hoops or Bubble Pop with them
-  - Balloon Mode (**Windows ▸ Window Toys ▸ Balloon Mode**): the same with latex, foil or hot air balloons, which rise and gather at the top of the screen, and which a breeze blows about when you move an Apple silicon MacBook; from the menu, with ⇧⌘B or after a while idle
-  - Tamagotchi Mode (**Windows ▸ Window Toys ▸ Tamagotchi Mode**): the player turns into an egg with a virtual pet that eats what you play, grows up, and dies of neglect; add your own pets in the Codex pet format
-  - Viz Cube: six visualizations on the faces of a cube you turn by dragging or with ⌘-arrow
-  - Dancer (right-click ▸ **Dancer**): a 3D figure that dances to the beat over any visualization in the Visualizations window and on the Viz Cube
-- Lyrics — the playing track's lyrics from its server, a `.lrc` beside the file or the file's tags; timed lyrics follow the music line by line, word by word where the file has word timings, with optional LRCLIB search
-- Art — the playing track's cover (or the radio song's) with 30 audio-reactive effects and fullscreen; click to rate
-- Spectrum Analyzer — dedicated 84-bar analyzer with 9 modes
-- Waveform — the whole track's waveform with cue points; click to seek
-- Audio Analyzer — Friture-style panes: Scope, Levels (peak/RMS), Spectrogram, Octave, Pitch and Delay
-- Cava — bar spectrum with mono/stereo modes, gradient presets, and configurable smoothing
-- PeppyMeter — skinnable analog VU meter with 25 templates and auto-switch mode
-- Flow — live network throughput graph with selectable interface
-- Equalizer Studio — editor for EQ profiles: 31 faders and a 4-band parametric strip per channel, a spectrum analyser per channel, live preview ([quick start](#quick-start-eq-profiles))
-- Stream Ripper — background URL rips with history, cover art and tag editing (requires `yt-dlp` + `ffmpeg`)
-- Sonos Rooms — resizable room mixer with a checkbox and independent volume slider per room (usable before and during a cast)
-- Play History — listening heatmap, top artists, shows and stations, and interactive charts by genre, source, output device and content type, in the Library Browser's Data tab
-- Video Player — plays local and server movies, TV and YouTube video, and casts them
-- Compact Mode — menu-bar-only app with the Library Browser and an embedded mini player, in every skin family; **Compact Window** opens the same mini player as a floating window
+- **Visualizations**: ProjectM (100 presets included), Geiss, Tripex, AVS, Goom, Corona and Smear, plus NullPlayer-Fractal and NullPlayer-Fluid ([details](#visualization-support))
+- **Lyrics**: from the track's server, a `.lrc` file beside it or its tags, with an optional LRCLIB search. Timed lyrics follow the music line by line, or word by word if the file has word timings
+- **Art**: the cover of the track or radio song, with 30 audio-reactive effects and fullscreen. Click to rate
+- **Waveform**: the whole track's waveform with cue points. Click to seek
+- **Equalizer Studio**: the editor for EQ profiles, with 31 faders, a 4-band parametric strip and a spectrum analyser for each channel, and live preview ([quick start](#quick-start-eq-profiles))
+- **Stream Ripper** (requires `yt-dlp` + `ffmpeg`): rips stream URLs in the background to original Opus/AAC, FLAC, MP3 or MP4 video. It has history, cover art, tag editing, `.cue` sheets made from chapters, and one-click add to the library
+- **Sonos Rooms**: a resizable room mixer with a checkbox and an independent volume slider for each room, before and during a cast
+- **Play History**: a listening heatmap, top artists, shows and stations, and interactive charts by genre, source, output device and content type. It's in the Library Browser's Data tab
+- **Video Player**: plays and casts local and server movies, TV and YouTube video
+- **Compact Mode**: a menu-bar-only app with the Library Browser and a mini player, in every skin family. **Compact Window** opens the same mini player as a floating window
+
+**Windows ▸ Window Toys** turns your open windows into something else:
+
+- **Marble Mode** (⇧⌘M): 3D marbles you can toss and spin (right-drag or ⌥-drag), each still playing its window and visualizer. Double-click one to bring the windows back. ⇧⌘G plays Hoops or Bubble Pop with them
+- **Balloon Mode** (⇧⌘B): latex, foil or hot air balloons that rise and gather at the top of the screen. Moving an Apple silicon MacBook makes a breeze that blows them about
+- **Tamagotchi Mode** (⇧⌘T): an egg with a virtual pet that eats what you play, grows up, and dies of neglect. Add your own pets in the Codex pet format
+
+Marble Mode and Balloon Mode can also start by themselves after a while idle.
 
 ### Visualization Support
 
-NullPlayer's visualizations span its windows, from the in-skin main-window display to full-screen engines. All visualization choices persist across launches.:
+Your visualization choices are kept when you restart.
 
-- **Main Window** — 12 inline modes on the player's own display: Off, Classic 19-band, Cava bar, Enhanced, Ultra, Fire, JWST (deep-space), Lightning, Matrix, Snow, EKG, and the vis_classic analyzer port; cycle with a double-click or pick from **Visuals > Main Window > Mode**
-- **Spectrum Window** — dedicated 84-bar analyzer with 9 modes (Winamp/vis_classic/Enhanced/Ultra/Fire/JWST/Lightning/Matrix/Snow) and skin-matched styles
-- **Cava** — a cava-style bar spectrum (clean-room vDSP port) in its own window and inline in the main window, with mono/stereo modes, gradient color presets, and configurable bars, smoothing, and bass tilt
-- **ProjectM/MilkDrop** — 100+ bundled presets with OpenGL rendering and fullscreen support; add your own `.milk` files to `~/Library/Application Support/NullPlayer/Presets/` (right-click ▸ **Open Presets Folder...**, **Rescan Presets**)
-- **Geiss** — port of Ryan Geiss's classic visualization with runtime controls (sensitivity, gamma, beat detection, palettes, auto-switch)
-- **Tripex** — Winamp-era 3D visualization port
-- **AVS (Advanced Visualization Studio)** — Winamp's AVS engine (libavs) with 34 bundled presets, your own `.avs` preset folder, auto-cycle, and a preset editor (**Edit Preset…**) that changes the running preset live: add, remove, reorder and toggle effects, edit every parameter and EEL code, save as `.avs` or export JSON
-- **Goom** — the classic XMMS-era Goom visualizer (Goom2k26 core): eighteen effects, stepped from the right-click menu (→ / ← / R) or auto-cycled. Seven are new to NullPlayer: Spiral, Vortex, Flower, Heart (pink heart scopes in heart-shaped ripples), Pentagram (a star in a circle, in star-shaped ripples), Ooh/Ugh (a red, black and white hellscape) and Inkblot (a black-and-white psychedelic Rorschach test: ink blotted on the beat and stirred into mirrored, marbled eddies, in seven ink-and-paper colour schemes). The eighteenth, 2k4, is the original 2004 Goom (goom2k4) with its classic tentacles, fireworks and zooms
-- **Corona** — the Sonique-era visualizer: particle flames that swirl and leap on the beat over a rippling reflection, in 31 palettes (the presets) plus a brighter **Blaze** mode
-- **Smear** — the Sonique visualizer in the style of G-Force: the picture flows through 60 scripted move maps (the presets) while scripted colour schemes, waveforms and particles come and go
-- **NullPlayer's own engines**:
-  - **NullPlayer-Fractal** — flights through 3D fractals and zooms into 2D ones, timed to the beat; eleven scenes and a **Render Scale** setting
-  - **NullPlayer-Fluid** — an acrylic paint pour that spreads on the beat, with three finishes, seven palettes and an Intensity setting
-- **Cast Visualization** — right-click the Visualizations window → **Cast Visualization** to play ProjectM, Geiss, Tripex, AVS or Goom on a Chromecast or DLNA TV, with the music; the window keeps its menu for switching engines and presets while the TV plays
-- **Album Art Visualizer** — 30 audio-reactive effects (Core Image) transforming album art in the Art window
-- **Winamp Modern (`.wal`) skins** — the skin draws its own in-skin visualizations, including workscope/oscilloscope analyzers and custom engine visuals (e.g. the MMD3 and ClassicPro beat visualizers) 
-- **Windows Media Player (`.wmz`) skins** — a skin's `<EFFECTS>` area renders native Spikes, Bars, Ambience, Cava, vis_classic, ProjectM, Geiss, Tripex, or AVS visuals inside the rectangle the skin draws for them
-- **Audio Analysis** — Friture-style multi-pane window: Scope, Levels (peak/RMS), Spectrogram, Octave, Pitch, and Delay
-- **PeppyMeter** — skinnable analog VU meter (needle/bar) with 25 templates and a random auto-switch mode
-- **Flow** — live network throughput graph with selectable interface
+**In the Visualizations window**
+
+- **ProjectM/MilkDrop**: 100+ bundled presets with OpenGL rendering and fullscreen. Add your own `.milk` files to `~/Library/Application Support/NullPlayer/Presets/` (right-click ▸ **Open Presets Folder...**, **Rescan Presets**)
+- **Geiss**: a port of Ryan Geiss's classic, with controls for sensitivity, gamma, beat detection, palettes and auto-switch
+- **Tripex**: a port of the Winamp-era 3D visualization
+- **AVS (Advanced Visualization Studio)**: Winamp's AVS engine (libavs) with 34 bundled presets, your own `.avs` preset folder and auto-cycle
+  - **Edit Preset…** changes the running preset live: add, remove, reorder and toggle effects, edit every parameter and EEL code, and save as `.avs` or export JSON
+- **Goom**: the XMMS-era visualizer (Goom2k26 core) with eighteen effects. Step through them from the right-click menu (→ / ← / R) or let them auto-cycle
+  - Seven are new to NullPlayer:
+    - Spiral, Vortex and Flower
+    - Heart: pink heart scopes in heart-shaped ripples
+    - Pentagram: a star in a circle, in star-shaped ripples
+    - Ooh/Ugh: a red, black and white hellscape
+    - Inkblot: a black-and-white psychedelic Rorschach test, with ink blotted on the beat and stirred into mirrored, marbled eddies, in seven ink-and-paper colour schemes
+  - 2k4 is the original 2004 Goom (goom2k4), with its classic tentacles, fireworks and zooms
+- **Corona**: the Sonique-era visualizer. Particle flames swirl and leap on the beat over a rippling reflection, in 31 palettes (the presets) plus a brighter **Blaze** mode
+- **Smear**: the Sonique visualizer in the style of G-Force. The picture flows through 60 scripted move maps (the presets) while scripted colour schemes, waveforms and particles come and go
+- **NullPlayer-Fractal**: flights through 3D fractals and zooms into 2D ones, timed to the beat, with eleven scenes and a **Render Scale** setting
+- **NullPlayer-Fluid**: an acrylic paint pour that spreads on the beat, with three finishes, seven palettes and an Intensity setting
+- **Viz Cube**: six visualizations on the faces of a cube. Turn it by dragging or with ⌘-arrow
+- **Dancer** (right-click ▸ **Dancer**): a 3D figure that dances to the beat over any visualization, on the Viz Cube too
+- **Cast Visualization** (right-click ▸ **Cast Visualization**): plays ProjectM, Geiss, Tripex, AVS or Goom on a Chromecast or DLNA TV, with the music. You can still switch engines and presets from the window's menu while the TV plays
+
+**In their own windows**
+
+- **Spectrum Analyzer**: 84 bars and 9 modes (Winamp/vis_classic/Enhanced/Ultra/Fire/JWST/Lightning/Matrix/Snow), in styles that match the skin
+- **Cava**: a cava-style bar spectrum (clean-room vDSP port), also available in the main window. It has mono/stereo modes, gradient color presets, and configurable bars, smoothing and bass tilt
+- **Audio Analyzer**: Friture-style panes for Scope, Levels (peak/RMS), Spectrogram, Octave, Pitch and Delay
+- **PeppyMeter**: a skinnable analog VU meter (needle/bar) with 25 templates and a random auto-switch mode
+- **Flow**: a live graph of network throughput, with a choice of interface
+- **Album Art Visualizer**: the Art window's 30 audio-reactive effects (Core Image)
+
+**In the player**
+
+- **Main window**: 12 modes on the player's own display: Off, Classic 19-band, Cava bar, Enhanced, Ultra, Fire, JWST (deep-space), Lightning, Matrix, Snow, EKG, and the vis_classic analyzer port. Double-click to cycle, or pick one from **Visuals > Main Window > Mode**
+- **Winamp Modern (`.wal`) skins** draw their own visualizations, including workscope/oscilloscope analyzers and custom engine visuals such as the MMD3 and ClassicPro beat visualizers
+- **Windows Media Player (`.wmz`) skins** show Spikes, Bars, Ambience, Cava, vis_classic, ProjectM, Geiss, Tripex or AVS inside the area the skin sets aside for them (its `<EFFECTS>` area)
 
 ### Agentic Development Support
 
-  NullPlayer is built to be worked on by coding agents as well as people. The repo ships the
-  context an agent needs instead of making it rediscover the codebase every session.
+NullPlayer is built to be worked on by coding agents as well as people. The repo holds the context an agent needs, so it doesn't have to rediscover the codebase every session.
 
- - **Subsystem skills** in [`skills/`](skills/) — maintained technical documentation, one owner per subsystem: audio and EQ, each skin engine, every media-server integration, casting, each visualizer, the local library, CLI, and testing. The clean-room skin engines add per-skin dossiers (what each problem skin taught the engine and what was ruled out), a canonical probe/harness reference, and a `skin-subsystem-blueprint` for adding a new skin family.
- - **Invocable skills, not just docs** — `/wal-skin-report <skin.wal>` produces a full compatibility report for a Winamp 5 skin; `skin-triage` takes one reported skin defect in any family through triage, fix and verification with a fill-in record; `skin-intake` runs a batch of new `.wal` skins from pick and automated live scan to fix, promote and PR; `skin-screenshots` captures one main-window frame per skin across every skin system and assembles a slideshow GIF; `window-census` records every window's default size and position, per skin or across the corpus.
- - **Automation-first surfaces** — a headless `--cli` mode for querying libraries, resolving sources, starting playback, and routing to Sonos / Chromecast / DLNA; an [MCP server](skills/mcp-server/SKILL.md) through which an AI client drives the running app; and a `--ui-testing` launch mode with accessibility identifiers so the UI can be driven programmatically.
- - **Scripted workflows** — one-command bootstrap, build-and-run, DMG and Mac App Store packaging, third-party notice generation and validation, render sweeps, censuses and oracle comparisons for the clean-room skin families (`.wal`, `.wmz`, Audion, Sonique, AIMP, Plexamp) with corpus exclusion lists and baseline diffing, and backlog validation, so an agent verifies its work the same way a maintainer does.
- - **A defined pipeline from change to release** — review ([`pre-pr-review`](skills/pre-pr-review/SKILL.md)), merge qualification ([`merge-qualification`](skills/merge-qualification/SKILL.md)) and release ([`nullplayer-release`](skills/nullplayer-release/SKILL.md)) are written procedures an agent runs end to end, with a human in the loop or fully automated.
- - **Live-defect workflow** — a `live-ui-testing` process skill for bugs that only show on screen: instrument first, drive the running app with AppleScript and synthesized input, and measure what is actually drawn; every subsystem skill routes its *Debugging a live defect* section there.
- - **Backlogs with evidence** — defects, gaps and follow-ups an agent finds go into the owning family's backlog under [`tasks/`](tasks/) as reproducible rows with measured evidence, not code comments or loose notes, and are archived in the change that closes them.
- - **Unit tests** under [`Tests/`](Tests/), with a documented testing philosophy (`skills/testing`) that forbids weakening a test, or changing app code solely to make one pass.
- - **Explicit architectural guardrails** encoded where an agent will read them: skin support is clean-room (no Winamp, Wasabi or Windows Media Player source is ever opened); skin engines must not cross-import; a fix for one skin family must not change another, with shared code gated on the active family; a long operation is never re-run to get around a bad first run; and the sprite-origin and `Data`-slicing gotchas are stated up front.
- - **App control: agents drive the real app** — the [`app-control`](skills/app-control/SKILL.md) skill lets an agent launch, configure, drive, screenshot, and measure the running debug build across every skin family (Classic, Original, Original-Metal, `.wal`, `.wmz`, Audion faces, Sonique `.sgf`, AIMP, Plexamp).
-   - **Token-friendly routing**: a routing table picks the cheapest way to answer a question, from a headless probe to handing the user a preloaded interactive session. Canonical test media and launch recipes included.
+- **Subsystem skills** in [`skills/`](skills/): maintained technical documentation with one owner per subsystem. They cover audio and EQ, each skin engine, every media-server integration, casting, each visualizer, the local library, the CLI and testing.
+  - The clean-room skin engines add per-skin dossiers (what each problem skin taught the engine and what was ruled out) and a canonical probe/harness reference.
+  - `skin-subsystem-blueprint` explains how to add a new skin family.
+- **Skills an agent can run**:
+  - `/wal-skin-report <skin.wal>` writes a full compatibility report for a Winamp 5 skin.
+  - `skin-triage` takes one reported skin defect in any family through triage, fix and verification, with a fill-in record.
+  - `skin-intake` runs a batch of new `.wal` skins from pick and automated live scan to fix, promote and PR.
+  - `skin-screenshots` captures one main-window frame per skin across every skin system and assembles a slideshow GIF.
+  - `window-census` records every window's default size and position, per skin or across the corpus.
+- **App control**: the [`app-control`](skills/app-control/SKILL.md) skill lets an agent launch, configure, drive, screenshot and measure the running debug build in every skin family (Classic, Original, Original-Metal, `.wal`, `.wmz`, Audion faces, Sonique `.sgf`, AIMP, Plexamp).
+  - A routing table picks the way to answer a question that uses the fewest tokens, from a headless probe to handing the user a preloaded interactive session. Canonical test media and launch recipes are included.
+- **Interfaces for automation**:
+  - A headless `--cli` mode for querying libraries, resolving sources, starting playback, and routing to Sonos / Chromecast / DLNA.
+  - An [MCP server](skills/mcp-server/SKILL.md) through which an AI client drives the running app.
+  - A `--ui-testing` launch mode with accessibility identifiers, so the UI can be driven by a program.
+- **Scripted workflows**, so an agent verifies its work the way a maintainer does:
+  - One-command bootstrap, build-and-run, DMG and Mac App Store packaging, and third-party notice generation and validation.
+  - Render sweeps, censuses and oracle comparisons for the clean-room skin families (`.wal`, `.wmz`, Audion, Sonique, AIMP, Plexamp), with corpus exclusion lists and baseline diffing.
+  - Backlog validation.
+- **Skin development harness** for debugging and reverse engineering Winamp 5, ClassicPro and Windows Media Player skins. It also checks Audion faces against Panic's FaceKit, Sonique skins against real Sonique, AIMP skins against real AIMP 5.40, and Plexamp skins against Plexamp's desktop player.
+- **Written procedures from change to release**: review ([`pre-pr-review`](skills/pre-pr-review/SKILL.md)), merge qualification ([`merge-qualification`](skills/merge-qualification/SKILL.md)) and release ([`nullplayer-release`](skills/nullplayer-release/SKILL.md)). An agent runs them end to end, with a human in the loop or fully automated.
+- **Live-defect workflow**: the `live-ui-testing` skill covers bugs that only show on screen. Instrument first, drive the running app with AppleScript and synthesized input, and measure what is actually drawn. Every subsystem skill routes its *Debugging a live defect* section there.
+- **Backlogs with evidence**: defects, gaps and follow-ups an agent finds go into the owning family's backlog under [`tasks/`](tasks/), as reproducible rows with measured evidence. They don't go in code comments or loose notes, and the change that closes a row archives it.
+- **Unit tests** under [`Tests/`](Tests/). The testing rules (`skills/testing`) forbid weakening a test, or changing app code solely to make one pass.
+- **Architectural rules**, written where an agent will read them:
+  - Skin support is clean-room: no Winamp, Wasabi or Windows Media Player source is ever opened.
+  - Skin engines must not cross-import.
+  - A fix for one skin family must not change another, with shared code gated on the active family.
+  - A long operation is never re-run to get around a bad first run.
+  - The sprite-origin and `Data`-slicing gotchas are stated up front.
 
 ## Installation
 
@@ -439,43 +488,49 @@ Backups are stored in `~/Library/Application Support/NullPlayer/Backups/`.
 
 ## Skins
 
-NullPlayer has nine looks — Modern, Classic, Original, Original-Metal, Windows Media Player, Audion Faces, Sonique, AIMP, and Plexamp 5 — selectable from the right-click context menu under **Skins**. Switching between them happens **live, with no restart** — playback, casting, and the open playlist continue uninterrupted while the windows rebuild in the new look:
+NullPlayer has nine looks: Modern, Classic, Original, Original-Metal, Windows Media Player, Audion Faces, Sonique, AIMP and Plexamp 5. Right-click the player and pick one under **Skins**. It changes **live, with no restart**: playback, casting and the open playlist carry on while the windows rebuild. **Next Skin** and **Previous Skin** (⌘] and ⌘[) step through the skins of the family on screen.
 
-**Skins ▸ Search Skins...** finds a skin by name across every family at once, with a preview of each, and applies it with one click, switching family if needed; its **nullplayer.fyi** tab searches the site's certified skins and shows their thumbnails, and its **Webamp Classic** tab searches the [Webamp Skin Museum](https://skins.webamp.org/)'s Classic skins and installs one with a click.
+The Skins menu also has:
 
-**Skins ▸ Favorites** holds the skins you star, of any family: **⌘D** adds or removes the one on screen, and **⇧⌘]** and **⇧⌘[** step through them.
+- **Search Skins...** finds a skin by name in every family at once, with a preview of each. One click applies it, switching family if needed. Its **nullplayer.fyi** tab searches the site's certified skins and shows their thumbnails, and its **Webamp Classic** tab searches the [Webamp Skin Museum](https://skins.webamp.org/)'s Classic skins and installs one with a click.
+- **Favorites** holds the skins you star, of any family. **⌘D** adds or removes the one on screen, and **⇧⌘]** and **⇧⌘[** step through them.
+- **Change Skin with Each Song** switches to another skin when a new song starts, **In Order** or at **Random**. It uses every skin you have installed, or only the ones you starred with **Favorites Only**.
+- **Browse NullPlayer Certified Skins** opens the [nullplayer.fyi skin gallery](https://nullplayer.fyi/skins/), the record of every skin tested working on NullPlayer.
+- **Report a Skin Bug** opens the [bug report page](https://nullplayer.fyi/report-a-bug/) for a skin that draws or behaves wrong.
 
-**Skins ▸ Change Skin with Each Song** switches to another skin when a new song starts, **In Order** or at **Random**: any you have installed, or with **Favorites Only** the ones you starred.
-
-At the bottom of the Skins menu, **Browse NullPlayer Certified Skins** opens the [nullplayer.fyi skin gallery](https://nullplayer.fyi/skins/), the record of every skin tested working on NullPlayer, and **Report a Skin Bug** opens the [bug report page](https://nullplayer.fyi/report-a-bug/) for a skin that draws or behaves wrong.
+Skin menus with more than 40 skins are grouped A–Z.
 
 ### Winamp Modern (`.wal`) / ClassicPro
 
-ClassicPro skins (such as cPro-Bento, cPro2 Dark Aluminum, and the cPro Insomnis family) depend on the **ClassicPro plug-in**, which ships in a Windows installer. NullPlayer extracts that installer internally — no Wine, no external tools — but you must supply the installer. You can download it directly from **Skins > Modern > Download ClassicPro Engine...** and that will open a browser to the Softpedia download page.
+Winamp 5.X and ClassicPro skins. Click a skin's time readout to switch between elapsed and remaining.
+
+ClassicPro skins (such as cPro-Bento, cPro2 Dark Aluminum, and the cPro Insomnis family) need the **ClassicPro plug-in**, which comes in a Windows installer that you supply. NullPlayer extracts the plug-in's engine from it and runs it natively on macOS, with no Wine or other tools.
 
 **Only `ClassicPro_2.01.exe` is supported.** Other versions or builds are not recognized; importing them shows a clear warning and the engine stays inactive.
 
 To set up:
 
-1. Open **Skins > Modern > Download ClassicPro Engine...** to fetch `ClassicPro_2.01.exe`.
-2. Import the installer via **Skins > Modern > Import ClassicPro Engine…** (it stays as a single private copy and is not run as a program).
-3. Import a ClassicPro skin via **Skins > Modern > Load Skin...**, then select it from **Skins > Modern**.
+1. Choose **Skins > Modern > Download ClassicPro Engine...**. It opens the Softpedia download page for `ClassicPro_2.01.exe` in your browser.
+2. Import the installer with **Skins > Modern > Import ClassicPro Engine…**. NullPlayer keeps a single private copy and never runs it as a program.
+3. Import a ClassicPro skin with **Skins > Modern > Load Skin...**, then select it from **Skins > Modern**.
 
-NullPlayer's Winamp Modern support is built through clean-room reverse engineering, verified against a corpus of real-world skins. The [skin compatibility report](docs/winamp-modern/skin-compatibility.md) is the current corpus of `.wal` skins tested in that effort — every Winamp 5.x skin the engine has been measured against, its compatibility grade, and what is still known to be outstanding on it. It is updated as the engine improves and new skins are measured.
+**cPro-Cube** (**Skins ▸ cPro-Cube**) puts six ClassicPro skins on the faces of a 3D cube. Drag or press ⌘-arrow to turn it; every face keeps playing.
+
+Winamp Modern support is built through clean-room reverse engineering and checked against a corpus of real-world skins. The [skin compatibility report](docs/winamp-modern/skin-compatibility.md) lists every Winamp 5.x skin the engine has been measured against, with its compatibility grade and what is still outstanding on it. It is updated as the engine improves and new skins are measured.
 
 ### Windows Media Player (`.wmz`)
 
-NullPlayer is the only Mac app that runs Windows Media Player skins. The `.wmz` skins made for WMP 7 through 12 — shaped windows, multiple views, compact/full modes, and the JScript that animates them — load in a clean-room engine and drive NullPlayer's own playback, EQ, SRS enhancements, and visualizers. A fresh install opens in NullPlayer's built-in unskinned WMP player until you import a skin.
+NullPlayer is the only Mac app that runs Windows Media Player skins. It runs skins made for WMP 7, 7.1, XP (8), 9, 10, 11 and 12, with their shaped windows, multiple views, compact/full modes and the JScript that animates them. Their playback, EQ, SRS and visualizer controls all drive NullPlayer's own. Until you import a skin, you get NullPlayer's built-in unskinned WMP player.
 
 1. Choose **Import WMZ…** on the unskinned player, or **Skins > Media Player > Load Skin...**. **Get More Skins...** in the same menu opens the Internet Archive's Windows Media Player skins collection.
 2. Pick an installed skin from **Skins > Media Player**; a skin with several views lists them under **Views**.
 3. **Remove “name”...** deletes NullPlayer's installed copy of the current skin (never your download) and returns to the built-in player.
 
-Skin scripts run in a restricted, sandboxed object model: ActiveX, registry and shell access, DLLs, WMP plug-ins, and skin-authored HTML are not supported. See the [WMP skin guide](skills/wmp-skin-guide/reference/user-guide.md) and the [compatibility reference](docs/wmp-skin/compatibility.md) for the supported surface.
+Skins load through a bounded, isolated, clean-room engine. Their scripts run sandboxed in an isolated JavaScriptCore context with a restricted object model: ActiveX, registry and shell access, DLLs, WMP plug-ins, and skin-authored HTML are not supported. See the [WMP skin guide](skills/wmp-skin-guide/reference/user-guide.md) and the [compatibility reference](docs/wmp-skin/compatibility.md) for what is.
 
 ### Audion Faces
 
-Panic Audion faces (a folder of `index.json` and PNGs) are drawn by a port of Panic's own FaceKit viewer, checked against it face by face. No faces are bundled; with none selected NullPlayer shows a plain Audion player.
+Panic Audion faces (a folder of `index.json` and PNGs) are drawn by a port of Panic's own FaceKit viewer, checked against it face by face. Every face button drives NullPlayer, and NullPlayer's windows take their colours from the face. No faces are bundled; with none selected NullPlayer shows a plain Audion player.
 
 1. **Skins > Audion Faces > Get More Faces...** opens Panic's download page for the 2021 face archive.
 2. **Load Face...** installs a face folder, or a `.zip` holding any number of them, then switches to it.
@@ -485,61 +540,69 @@ See the [Audion faces guide](skills/audion-face-guide/reference/user-guide.md).
 
 ### Sonique (`.sgf`)
 
-Sonique 1.x skins are drawn in all three of Sonique's modes — the navigator, mid and small — and checked against real Sonique 1.96 skin by skin. No third-party skins are bundled; until you install one, NullPlayer shows its own built-in Sonique skin, which also fills in any part a skin leaves out.
+Sonique 1.x skins are drawn in all three of Sonique's modes (the navigator, mid and small) and checked against real Sonique 1.96 skin by skin. No third-party skins are bundled; until you install one, NullPlayer shows its own built-in Sonique skin, which also fills in any part a skin leaves out.
 
 1. **Skins > Sonique > Get More Skins...** opens the Internet Archive's Sonique collection (its torrent file pulls the large skin archive most reliably). Only the skins work; Sonique's plugins are not supported.
 2. **Load Skin...** installs an `.sgf` and switches to it.
 3. Pick an installed skin from **Skins > Sonique**, and a mode from **Skins > Sonique > Mode**; **Remove “name”...** deletes NullPlayer's copy and returns to the built-in skin.
 
-The navigator's menu screen opens NullPlayer's Playlist Editor, Library Browser and other windows; the visual mode screen shows NullPlayer's effects, stepped with the up/down rocker; the drawer is the equalizer.
+The navigator's menu screen opens NullPlayer's Playlist Editor, Library Browser and other windows. Its visual mode screen shows NullPlayer's effects, stepped with the up/down rocker, and its drawer is the equalizer.
+
+### AIMP (`.acs5`, `.acs4`, `.acs3`, `.acs`)
+
+Skins for AIMP 3, 4 and 5, and AIMP 2's `.acs`, are drawn from their own forms and pictures with their FastScript scripts running. The deck, playlist, equalizer and library windows drive NullPlayer, and are checked against real AIMP 5.40. Skin scripts are treated as untrusted: they run off the main thread on a bounded budget.
+
+Install and select skins from **Skins > AIMP**.
 
 ### Plexamp 5 (`.plexampskin`)
 
-Skins made for Plexamp 5, a `.plexampskin` bundle or a bare `skin.json`, are drawn from the format's published spec and checked against Plexamp's desktop player, with known differences tracked in `tasks/PLEXAMP_TASKS.md`. No Plexamp account or server is needed, and no third-party skins are bundled; until you install one, NullPlayer shows its own simple skin.
+Skins made for Plexamp 5, a `.plexampskin` bundle or a bare `skin.json`, are drawn from the format's published spec in one window you size freely, with the skin's own queue beside or below the player. They are checked against Plexamp's desktop player, with known differences tracked in `tasks/PLEXAMP_TASKS.md`. You don't need a Plexamp account or server. No third-party skins are bundled; until you install one, NullPlayer shows its own simple skin.
 
 1. **Skins > Plexamp 5 > Get More Skins...** opens the Plexamp skins site.
 2. **Load Skin...** installs a skin and switches to it.
 3. Pick an installed skin from **Skins > Plexamp 5**; **Remove “name”...** deletes NullPlayer's copy.
 
-The same menu holds **Queue Beside Player**, **Light Theme**, and the **Skin Settings** a skin offers. **Queue Beside Player** applies only when the selected skin provides its own queue; the built-in skin does not, so the toggle has no visible effect on it.
+The same menu holds **Queue Beside Player**, **Light Theme**, and the **Skin Settings** a skin offers. **Queue Beside Player** only affects skins that have their own queue, which the built-in skin doesn't.
 
 ### Winamp Classic Mode
 
-Classic `.wsz` skin support. The app starts with a native macOS appearance and ships with one original NullPlayer skin (Silver). To apply a skin, use **Skins > Load Skin...** to open a `.wsz` file, or place skin files in `~/Library/Application Support/NullPlayer/Skins/` and select them from the Skins menu. Thousands of community-created skins can be downloaded from the **Skins > Get More Skins...** menu link, which opens the [Winamp Skin Museum](https://skins.webamp.org).
+Full `.wsz` Winamp 2.X skin support, with window snapping and docking. The app starts with a native macOS appearance and comes with one original NullPlayer skin (Silver).
+
+- To add a skin, open a `.wsz` file with **Skins > Load Skin...**, or put skin files in `~/Library/Application Support/NullPlayer/Skins/` and select them from the Skins menu.
+- **Skins > Get More Skins...** opens the [Winamp Skin Museum](https://skins.webamp.org), which has thousands of community-made skins.
+- Scroll over the main window to change the volume in 5% steps, or over the balance slider to change the balance in 10% steps.
+- Drag the bottom-right corner (⌥-drag an Audion face) to scale the player from 50 to 300%. **UI Size ▸ Smooth Pixel Art** turns on optional xBR smoothing.
 
 ### Nullplayer Original Mode
 
-A custom skin engine built from scratch with a neon cyberpunk aesthetic. Original skins are JSON-configured and support:
+NullPlayer's own skin engine, with a neon cyberpunk look. Original skins are JSON files and support:
 
-- **Color palette theming** -- define 12 named colors and the entire UI adapts
-- **Custom PNG image assets** -- optionally replace any UI element with your own artwork
-- **Procedural grid backgrounds** -- configurable Tron-style perspective grids
-- **Bloom/glow post-processing** -- Metal-based glow effects on bright UI elements
-- **Custom fonts** -- bundle TTF/OTF fonts or use any system font
-- **Animations** -- sprite frame cycling and parametric effects (pulse, glow, rotate, color cycle)
+- **Color palette theming**: define 12 named colors and the whole UI adapts
+- **Custom PNG image assets**: replace any UI element with your own artwork
+- **Procedural grid backgrounds**: configurable Tron-style perspective grids
+- **Bloom/glow post-processing**: Metal-based glow effects on bright UI elements
+- **Custom fonts**: bundle TTF/OTF fonts or use any system font
+- **Animations**: sprite frame cycling and parametric effects (pulse, glow, rotate, color cycle)
 
 The bundled default skin ("NullPlayer-Orange") is palette-driven apart from one gradient background image.
 
-**Creating a skin is as simple as writing a single JSON file.** See [SKINNING.md](SKINNING.md) for the complete guide.
+**You can make a skin with a single JSON file.** See [SKINNING.md](SKINNING.md) for the complete guide.
 
-**Skin installation**: Place skin folders or `.nsz` bundles in the compatibility directory `~/Library/Application Support/NullPlayer/ModernSkins/`, then right-click the player and select your skin from **Skins > Original**.
+**To install a skin**, put its folder or `.nsz` bundle in the compatibility directory `~/Library/Application Support/NullPlayer/ModernSkins/`, then right-click the player and select it from **Skins > Original**.
 
 ### Nullplayer Original-Metal Mode
 
-A hi-fi hardware faceplate look, selected from **Skins > Original-Metal**, with seven finishes — Brushed Steel, Aluminum, Gunmetal, Anodized Black, Brass, Bronze, and Copper. Each finish restyles the whole player (chrome, panels, sliders, transport, and EQ) with a backlit-green LCD for the time and track displays and a spectrum analyzer matched to the finish.
-
+A hi-fi faceplate look, selected from **Skins > Original-Metal**, with seven finishes: Brushed Steel, Aluminum, Gunmetal, Anodized Black, Brass, Bronze and Copper. Each one restyles the whole player (chrome, panels, sliders, transport and EQ), with a backlit-green LCD for the time and track displays and a spectrum analyzer that matches the finish.
 
 ## CLI Mode
 
-NullPlayer includes a first-class headless CLI mode for browsing, querying, playing, and routing media entirely from the terminal. It is designed to work as a scriptable command in automation pipelines: resolve media from multiple sources, pick a local output or cast target, then hand off playback without opening the GUI.
+`nullplayer` plays, searches and casts your media from the terminal, without opening the app. Its commands are stable and supported, so you can use it in scripts and automation. It can:
 
-This is not just a hidden debug flag. `nullplayer` is a supported command surface for:
-
-- querying and searching local, Plex, Subsonic/Navidrome, Jellyfin, Emby, and radio sources
-- starting playback from those sources with a stable command-line interface
-- routing playback to local outputs or casting to Sonos, Chromecast, and UPnP/DLNA devices, and to other Plex players
-- casting local, Plex, Jellyfin, and Emby video to Chromecast or DLNA TV targets
-- emitting machine-friendly query output with `--json`
+- query and search local, Plex, Subsonic/Navidrome, Jellyfin, Emby and internet radio sources
+- play from any of them
+- send playback to local outputs, to Sonos, Chromecast and UPnP/DLNA devices, and to other Plex players
+- cast local, Plex, Jellyfin and Emby video to Chromecast or DLNA TVs
+- print query results as JSON with `--json`
 
 ```bash
 nullplayer --cli [OPTIONS]
@@ -547,25 +610,7 @@ nullplayer --cli [OPTIONS]
 
 ### Multi-source media control
 
-`nullplayer` can act as a scriptable media control command for automation pipelines, connecting multiple media sources to multiple playback targets.
-
-Supported media sources include:
-
-- local files and library
-- Plex
-- Subsonic / Navidrome
-- Jellyfin
-- Emby
-- internet radio
-
-Supported playback targets include:
-
-- local audio output devices
-- Sonos
-- Chromecast
-- UPnP / DLNA
-
-Typical automation shape:
+Pick a source, what to play, and where to play it:
 
 ```bash
 nullplayer --cli --source plex --playlist "All Music" --cast "Living Room" --cast-type sonos
@@ -762,8 +807,6 @@ See `nullplayer --cli --help` for the full flag reference.
 ## Development
 
 See [AGENTS.md](AGENTS.md) for documentation links and key source files.
-
-**Note:** This project will never support Spotify, Youtube, Apple or Amazon. Please do not submit PRs for this type of integration.
 
 ## Credits
 
