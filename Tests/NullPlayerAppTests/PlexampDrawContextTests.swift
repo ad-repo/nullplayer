@@ -84,4 +84,22 @@ final class PlexampDrawContextTests: XCTestCase {
             XCTAssertEqual(try pixel(draw(at: 4, 2), 0, 0), persists ? [255, 0, 0] : [0, 0, 0])
         }
     }
+
+    /// A persisting feedback painted at 2x on a full window keeps its picture when the window grows to 4K at 1x: its density is
+    /// bounded to the image-size limit rather than dropping the picture.
+    func testAPersistingFeedbackKeepsItsPictureWhenItsDensityWouldBreakTheLimit() throws {
+        let stage = try stage(["format": 0, "name": "Draw", "scale": false, "root": ["type": "box", "style": ["flex": 1], "children": [
+            ["type": "feedback", "decay": 1, "persist": true, "style": ["flex": 1], "children": [
+                ["type": "box", "fill": "#ff0000", "opacity": "=time < 1.0 ? 1.0 : 0.0", "style": ["flex": 1]]]]]]])
+        func pixel(_ image: CGImage, _ x: Int, _ y: Int) throws -> [UInt8] {
+            let data = try XCTUnwrap(image.dataProvider?.data as Data?)
+            let i = y * image.bytesPerRow + x * 4
+            return Array(data[(data.startIndex + i)..<(data.startIndex + i + 3)])
+        }
+        stage.machine.inputs["time"] = .float(0)
+        _ = stage.frame(window: CGSize(width: 1_920, height: 1_080), pixelRatio: 2)
+        stage.machine.inputs["time"] = .float(2)
+        let image = try XCTUnwrap(stage.frame(window: CGSize(width: 3_840, height: 2_160), pixelRatio: 1))
+        XCTAssertEqual(try pixel(image, 10, 10), [255, 0, 0], "the picture painted at 2x is kept through the resize")
+    }
 }

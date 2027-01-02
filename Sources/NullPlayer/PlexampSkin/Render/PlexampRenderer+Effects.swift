@@ -37,7 +37,7 @@ extension PlexampRenderer {
     func drawFeedback(_ n: PlexampSceneNode, frame: CGRect, shape: CGPath, radius: CGFloat, _ dc: PlexampDrawContext) {
         let key = slot(n, dc), last = effects.frames[key], persists = n.node.properties["persist"] as? Bool == true
         // One that `persist`s goes on at the density it has: a live resize draws at a lower one, and what was painted once would stay as coarse.
-        let density = max(density(n, dc), persists ? last?.density ?? 0 : 0)
+        let density = PlexampValue.fittingScale(max(density(n, dc), persists ? last?.density ?? 0 : 0), width: Double(frame.width), height: Double(frame.height))
         let w = PlexampValue.pixels((frame.width * density).rounded(.up)), h = PlexampValue.pixels((frame.height * density).rounded(.up))
         // Resized, it takes its last frame stretched (Marble pours its sheet once a track, and lost it with every new size of the
         // window); any other starts afresh, as its frame no longer lines up.
@@ -53,7 +53,7 @@ extension PlexampRenderer {
             base = previous
             for _ in 0..<max(1, min(64, PlexampValue.whole(num(n, "iterations") ?? 1))) {
                 let input = PlexampShaderRuntime.Input.picture(.init(image: base, scale: CGSize(width: density, height: density), lasting: false))
-                base = shaderImage(n, frame: frame, image: content.cover, dc, extra: ["previous": input], atDensity: true) ?? base
+                base = shaderImage(n, frame: frame, image: content.cover, dc, extra: ["previous": input], atDensity: density) ?? base
             }
         } else {
             base = transformed(n, frame: frame, density: density, previous: previous, dc)
