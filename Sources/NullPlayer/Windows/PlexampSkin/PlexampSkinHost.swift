@@ -74,8 +74,13 @@ final class PlexampSkinHost {
     /// Whether the skin reads how often its rows were played, and that by track.
     var readsPlays = false
     private var plays: [UUID: PlexampPlays] = [:]
-    /// When a track's plays couldn't be read, for the retry after `ratingRetry`.
-    private var playsUnread: [UUID: Date] = [:]
+    /// When a track's plays are to be read again.
+    private var playsDue: [UUID: Date] = [:]
+    /// The tracks whose plays are being read now, so one is not read twice over.
+    private var playsReading: Set<UUID> = []
+    private var playsObserver: NSObjectProtocol?
+    /// How long a server has to count a play before it is asked. Not measured.
+    private static let serverCounts: TimeInterval = 5
     /// The lists of the library the skin asks for.
     let library = PlexampSkinLibrary()
     /// The playing track's loudness along its length, for a shape made of it (`PlexampShapeMoment`).
@@ -124,6 +129,10 @@ final class PlexampSkinHost {
             guard let left = note.userInfo?["left"] as? [Float], let right = note.userInfo?["right"] as? [Float] else { return }
             audio.process(left: left, right: right, sampleRate: note.userInfo?["sampleRate"] as? Double ?? 44_100)
         }
+        playsObserver = NotificationCenter.default.addObserver(forName: MediaLibraryStore.playHistoryDidChangeNotification, object: nil,
+                                                               queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.playHasEnded() }
+        }
         // A local file rated in another window: its rating here is read again, the old one shown until it comes.
         ratingObserver = NotificationCenter.default.addObserver(forName: MediaLibrary.trackRatingDidChangeNotification, object: nil,
                                                                 queue: .main) { [weak self] _ in
@@ -137,7 +146,7 @@ final class PlexampSkinHost {
     }
 
     isolated deinit {
-        for observer in [audioObserver, ratingObserver].compactMap({ $0 }) { NotificationCenter.default.removeObserver(observer) }
+        for observer in [audioObserver, ratingObserver, playsObserver].compactMap({ $0 }) { NotificationCenter.default.removeObserver(observer) }
         WindowManager.shared.audioEngine.removeFullStereoConsumer(Self.consumerID)
         audio.wave.stop()
     }
@@ -396,12 +405,12 @@ final class PlexampSkinHost {
         if readsPlays { loadPlays(near) }
     }
 
-    /// The tracks' plays, each read once while it is in the queue, one after another; 0 and never until then, and again
-    /// a while after a read that couldn't be made (`ratingRetry`).
+    /// The tracks' plays, each read while it is in the queue, one after another: 0 and never until then, and read again once
+    /// it has been played (`playHasEnded`) or a while after a read that couldn't be made (`ratingRetry`).
     private func loadPlays(_ tracks: [Track]) {
-        let due = tracks.filter { plays[$0.id] == nil && Date().timeIntervalSince(playsUnread[$0.id] ?? .distantPast) >= Self.ratingRetry }
+        let due = tracks.filter { !playsReading.contains($0.id) && (playsDue[$0.id].map { $0 <= Date() } ?? (plays[$0.id] == nil)) }
         guard !due.isEmpty else { return }
-        for t in due { plays[t.id] = PlexampPlays() }
+        for t in due { plays[t.id] = plays[t.id] ?? PlexampPlays(); playsDue[t.id] = nil; playsReading.insert(t.id) }
         // The library's reads don't wait behind a server that stalls; the servers' go one after another.
         for batch in [due.filter { $0.url.isFileURL }, due.filter { !$0.url.isFileURL }] where !batch.isEmpty {
             Task { [weak self] in
@@ -409,12 +418,26 @@ final class PlexampSkinHost {
                     let held: PlexampPlays?
                     do { held = try await PlexampPlays.read(track) ?? PlexampPlays() } catch { held = nil }
                     guard let self else { return }
-                    self.plays[track.id] = held
-                    self.playsUnread[track.id] = held == nil ? Date() : nil
+                    self.playsReading.remove(track.id)
+                    if let held { self.plays[track.id] = held } else { self.playsDue[track.id] = Date() + Self.ratingRetry }
                     self.onContentChange?()
                 }
             }
         }
+    }
+
+    /// A track's plays as last read.
+    func plays(of track: Track) -> PlexampPlays? { plays[track.id] }
+
+    /// The player has just recorded that the playing track ended, and is still on it, as a notification from the main thread reaches
+    /// this before its `post` returns: its plays are read again, in every row it has. A server is
+    /// given a moment, as it is told of the play at the same time.
+    private func playHasEnded() {
+        guard let ended = engine.currentTrack else { return }
+        for t in engine.playlist where t.url == ended.url && plays[t.id] != nil {
+            playsDue[t.id] = Date() + (t.url.isFileURL ? 0 : Self.serverCounts)
+        }
+        onContentChange?()
     }
 
     /// The playlist positions a skin's queue holds: the playing one and 30 either side, as Plexamp loads them

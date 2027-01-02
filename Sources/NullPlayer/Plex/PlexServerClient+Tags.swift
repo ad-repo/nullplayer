@@ -62,14 +62,44 @@ extension PlexServerClient {
         return response.mediaContainer.metadata?.map { $0.toArtist() } ?? []
     }
 
-    /// The first `limit` songs of a library in the order of `sort`, as the server names it (`addedAt:desc`).
-    func fetchTracks(libraryID: String, sort: String?, limit: Int) async throws -> [PlexTrack] {
-        var items = [URLQueryItem(name: "type", value: "10"), URLQueryItem(name: "X-Plex-Container-Start", value: "0"),
+    /// The songs that sound like one, the nearest first, each with how far it is; none when the server has no sonic analysis.
+    func fetchTracks(similarTo trackID: String, limit: Int) async throws -> [(track: PlexTrack, distance: Double?)] {
+        guard let request = buildRequest(path: "/library/metadata/\(trackID)/nearest", queryItems: [URLQueryItem(name: "limit", value: String(limit))]) else {
+            throw PlexServerError.invalidURL
+        }
+        let response: PlexResponse<PlexMetadataResponse> = try await performRequest(request)
+        return response.mediaContainer.metadata?.map { ($0.toTrack(), $0.distance) } ?? []
+    }
+
+    /// The artists of the library that people who listen to one listen to as well (its `Similar` tags), the nearest first.
+    func fetchArtists(likedWith artistID: String, limit: Int) async throws -> [PlexArtist] {
+        guard let request = buildRequest(path: "/library/metadata/\(artistID)/similar", queryItems: [
+            URLQueryItem(name: "X-Plex-Container-Start", value: "0"), URLQueryItem(name: "X-Plex-Container-Size", value: String(limit)),
+        ]) else { throw PlexServerError.invalidURL }
+        let response: PlexResponse<PlexMetadataResponse> = try await performRequest(request)
+        return Array(response.mediaContainer.metadata?.map { $0.toArtist() }.prefix(limit) ?? [])
+    }
+
+    /// An artist's songs most listened to on Last.fm, the most first and those it doesn't know last; `oneOfEach` title, or every copy.
+    func fetchPopularTracks(artistID: String, libraryID: String, limit: Int, oneOfEach: Bool) async throws -> [PlexTrack] {
+        guard let request = buildRequest(path: "/library/sections/\(libraryID)/all", queryItems: (oneOfEach ? [URLQueryItem(name: "group", value: "title")] : []) + [
+            URLQueryItem(name: "type", value: "10"), URLQueryItem(name: "artist.id", value: artistID),
+            URLQueryItem(name: "sort", value: "ratingCount:desc"),
+            URLQueryItem(name: "X-Plex-Container-Start", value: "0"), URLQueryItem(name: "X-Plex-Container-Size", value: String(limit)),
+        ]) else { throw PlexServerError.invalidURL }
+        let response: PlexResponse<PlexMetadataResponse> = try await performRequest(request)
+        return response.mediaContainer.metadata?.map { $0.toTrack() } ?? []
+    }
+
+    /// `limit` songs of a library from `offset` on, in the order of `sort` as the server names it (`addedAt:desc`), and how many it has.
+    func fetchTracks(libraryID: String, sort: String?, offset: Int, limit: Int) async throws -> (tracks: [PlexTrack], total: Int) {
+        var items = [URLQueryItem(name: "type", value: "10"), URLQueryItem(name: "X-Plex-Container-Start", value: String(offset)),
                      URLQueryItem(name: "X-Plex-Container-Size", value: String(limit))]
         if let sort { items.append(URLQueryItem(name: "sort", value: sort)) }
         guard let request = buildRequest(path: "/library/sections/\(libraryID)/all", queryItems: items) else { throw PlexServerError.invalidURL }
         let response: PlexResponse<PlexMetadataResponse> = try await performRequest(request)
-        return response.mediaContainer.metadata?.map { $0.toTrack() } ?? []
+        let tracks = response.mediaContainer.metadata?.map { $0.toTrack() } ?? []
+        return (tracks, response.mediaContainer.totalSize ?? offset + tracks.count)
     }
 }
 

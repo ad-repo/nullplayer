@@ -21,6 +21,8 @@ struct PlexampListView {
     private(set) var extent: CGFloat = 0
     private(set) var count = 0
     private(set) var shelf: Shelf?
+    /// From one of its `browse` rows to the next, and how much of them shows, while a shelf of the same list is up and has the place.
+    private var rowSize: (pitch: CGFloat, extent: CGFloat)?
     /// Whether the list is to begin at the one playing when its page comes up.
     var startsAtCurrent = false
     /// Whether the pointer holds it still (a thumb or a shelf dragged by hand): it is not let be until it is let go.
@@ -62,7 +64,30 @@ struct PlexampListView {
     mutating func measure(pitch: CGFloat, extent: CGFloat, count: Int, shelf: Shelf? = nil) {
         if self.pitch > 0 { offset *= pitch / self.pitch }
         (self.pitch, self.extent, self.shelf) = (pitch, extent, shelf)
+        if shelf == nil { rowSize = nil }
         hold(count: count)
+    }
+
+    /// Takes the size of its `browse` rows beside a shelf of the same list.
+    mutating func measureRows(pitch: CGFloat, extent: CGFloat) { rowSize = (pitch, extent) }
+
+    /// The list as its `browse` rows show it: beside a shelf, as near to the shelf's place as they go.
+    // ponytail: the shelf's `inset` then holds the rows off their own ends too; no skin has both.
+    var asRows: PlexampListView {
+        guard let rowSize else { return self }
+        var rows = self
+        (rows.pitch, rows.extent, rows.shelf) = (rowSize.pitch, rowSize.extent, nil)
+        rows.offset = rows.bounded(at * rowSize.pitch)
+        return rows
+    }
+
+    /// Scrolls its `browse` rows `delta` points, and a shelf of the same list with them.
+    mutating func scrollRows(by delta: CGFloat) {
+        let rows = asRows
+        // Held at an end of the rows, which is not the shelf's place, a delta that moves nothing moves nothing here.
+        let target = rows.bounded(rows.offset - delta)
+        guard target != rows.offset else { return }
+        move(to: target * pitch / max(rows.pitch, 0.001))
     }
 
     /// Takes the length of a list; one that got shorter is held to its end. Before its rows are chosen, as a list with none laid out is never measured.

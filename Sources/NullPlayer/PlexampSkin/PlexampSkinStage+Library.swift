@@ -8,6 +8,9 @@ extension PlexampSkinStage {
             machine.inputs["screens"] = .record(skin.screens.mapValues { _ in .record(["up": .int(0), "shown": .float(0)]) }
                 .merging(content.screens.mapValues { .record(["up": .int($0.isUp ? 1 : 0), "shown": .float($0.shown)]) }) { $1 })
         }
+        if skin.readsRecommendations {
+            for name in PlexampNode.recommendations { machine.inputs[name] = recommendationInput(name) }
+        }
         guard !skin.lists.isEmpty else { return }
         var fields: [String: PlexampValue] = ["available": .int(content.hasLibrary ? 1 : 0)]
         for name in listViews.keys { listViews[name]?.advance() }
@@ -20,9 +23,19 @@ extension PlexampSkinStage {
         for name in skin.lists.keys { listViews[name]?.hold(count: content.lists[name]?.entries.count ?? 0) }
     }
 
+    /// A Related tab list as a program reads it: its `length`, and each row's by its number (`relatedTracks.1.length`).
+    private func recommendationInput(_ of: String) -> PlexampValue {
+        var fields: [String: PlexampValue] = ["length": .int(content.lists[PlexampNode.recommendation(of)]?.entries.count ?? 0)]
+        var row = 0
+        while let list = content.lists[PlexampNode.recommendation(of, group: row)] {
+            fields[String(row)] = .record(["length": .int(list.entries.count)])
+            row += 1
+        }
+        return .record(fields)
+    }
+
     /// The lists to have loaded: those a showing node reads, and those the program does or whose own `when` says so.
     func noteLists(_ scenes: [PlexampScene?]) {
-        guard !skin.lists.isEmpty else { return }
         var asked = scenes.reduce(into: Set<String>()) { $0.formUnion($1?.listsRead ?? []) }
         for (name, request) in skin.lists {
             if let when = request.when {
@@ -59,8 +72,14 @@ extension PlexampSkinStage {
             let pitch = list.children.count > 1 ? start(list.children[1].frame) - start(first.frame) : length(first.frame)
             guard pitch > 0 else { continue }
             var view = listViews[name] ?? PlexampListView()
-            view.measure(pitch: pitch, extent: length(list.frame), count: content.lists[name]?.entries.count ?? 0)
+            // Beside a shelf of the list in this scene; one a scene no longer shows is a plain list's, as its rows are measured.
+            if scene.shelves.contains(where: { $0.node.shelf == name }) {
+                view.measureRows(pitch: pitch, extent: length(list.frame))
+            } else {
+                view.measure(pitch: pitch, extent: length(list.frame), count: content.lists[name]?.entries.count ?? 0)
+            }
             listViews[name] = view
+            view = view.asRows
             list.scrolled = view.page < 1 ? (view.share, view.page) : nil
             let by = CGFloat(index) * pitch - view.offset
             for row in list.children { row.move(by: isAcross ? 0 : by, across: isAcross ? by : 0) }
@@ -121,6 +140,6 @@ extension PlexampSkinStage {
         if let name = list.node.shelf {
             // By the step of the one under the pointer, where a list has two.
             if measure(list, as: name) { listViews[name]?.scroll(by: delta) }
-        } else if let name = list.node.libraryList { listViews[name]?.scroll(by: delta) }
+        } else if let name = list.node.libraryList { listViews[name]?.scrollRows(by: delta) }
     }
 }
