@@ -25,11 +25,13 @@ extension PlexampSkinStage {
         guard let moment = content.lyrics else { return }
         for list in scene.lyricLists {
             guard let of = list.node.properties["of"] as? String, !list.children.isEmpty else { continue }
-            let rows = PlexampLyricRows(list, machine: machine), shown = PlexampScene.lyricPlaces(list.node, moment, machine: machine), places = Set(shown)
+            let rows = PlexampLyricRows(list, machine: machine)
+            let places = Set(PlexampScene.lyricPlaces(list.node, moment, machine: machine))
             let current = max(0, moment.list(of).current)
             let timing = PlexampMotionTiming.repeatMove(list.node), key = PlexampMotion.Key(node: ObjectIdentifier(list.node), entry: 0, property: "lyrics")
-            // A list without the line being sung begins with its first (measured in Plexamp 5.1.0-beta.6).
-            let goal = browsing.map { rows.offset(of: $0.place) } ?? (places.contains(current) ? rows.offset(of: CGFloat(current)) : rows.top(of: shown.first ?? 0))
+            // A list without the line being sung begins with its top row, the first drawn (measured in Plexamp 5.1.0-beta.6).
+            let topPlace = (list.node.isReversed ? places.max() : places.min()) ?? 0
+            let goal = browsing.map { rows.offset(of: $0.place) } ?? (places.contains(current) ? rows.offset(of: CGFloat(current)) : rows.top(of: topPlace))
             // A scroll is followed at once, and eased out of.
             let eased = renderer.motion.ease(key, to: .float(Double(goal)), seconds: browsing == nil ? timing?.seconds ?? 0 : 0, curve: timing?.curve ?? .inOut)
             let offset = CGFloat(eased.number)
@@ -66,6 +68,9 @@ struct PlexampLyricRows {
     /// What to keep clear at either end; nil to hold the line at the anchor from first to last.
     private let ends: CGFloat?
 
+    /// An entry or a line as the rows are kept: its negative in a `reversed` list. Its own inverse, so `place(of:)` maps back through it.
+    private func key(_ entry: CGFloat) -> CGFloat { sign * entry }
+
     init(_ list: PlexampSceneNode, machine: PlexampMachine) {
         let top = list.frame.minY, sign: CGFloat = list.node.isReversed ? -1 : 1
         self.sign = sign
@@ -78,7 +83,7 @@ struct PlexampLyricRows {
         ends = (list.node.isOff("ends") ? nil : list.node.number("ends", machine: machine)).map { CGFloat($0) * list.frame.height }
     }
 
-    func top(of place: Int) -> CGFloat { rows.first { $0.index >= sign * CGFloat(place) }?.top ?? 0 }
+    func top(of place: Int) -> CGFloat { rows.first { $0.index >= key(CGFloat(place)) }?.top ?? 0 }
 
     func bounded(_ offset: CGFloat) -> CGFloat {
         guard let ends else { return min(max(offset, (rows.first?.middle ?? 0) - anchor), (rows.last?.middle ?? 0) - anchor) }
@@ -87,7 +92,7 @@ struct PlexampLyricRows {
 
     /// How far up the list goes for `line`, one and a share of the way to the next, to be at the anchor.
     func offset(of line: CGFloat) -> CGFloat {
-        let place = sign * line
+        let place = key(line)
         if let first = rows.first, place < first.index { return bounded(first.middle + (place - first.index) * pitch - anchor) }
         if let last = rows.last, place > last.index { return bounded(last.middle + (place - last.index) * pitch - anchor) }
         let next = rows.firstIndex { $0.index >= place } ?? rows.count - 1, last = max(0, next - 1)
@@ -96,7 +101,7 @@ struct PlexampLyricRows {
         return bounded(rows[last].middle + (rows[next].middle - rows[last].middle) * share - anchor)
     }
 
-    func place(of offset: CGFloat) -> CGFloat { sign * slot(at: offset) }
+    func place(of offset: CGFloat) -> CGFloat { key(slot(at: offset)) }
 
     private func slot(at offset: CGFloat) -> CGFloat {
         let y = offset + anchor

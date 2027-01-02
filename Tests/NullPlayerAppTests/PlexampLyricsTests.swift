@@ -139,6 +139,12 @@ final class PlexampLyricsTests: XCTestCase {
         XCTAssertEqual(try draw(stage).first { $0.lyric?.index == 4 }?.frame.midY, 350)
     }
 
+    /// `from: "previous"` draws the lines before the one sung, none of them in view of it: such a list begins with its first line.
+    func testAHeldListOfThePreviousLinesBeginsWithTheFirst() throws {
+        let list = #"{ "type": "repeat", "of": "lyrics", "from": "previous", "anchor": 0.5, "animate": false, "style": { "flex": 1 }, \#(Self.row) }"#
+        XCTAssertEqual(Dictionary(uniqueKeysWithValues: try draw(stage(list, at: 27)).map { ($0.lyric?.index ?? -1, $0.frame.midY) }), [0: 50, 1: 150, 2: 250, 3: 350])
+    }
+
     func testAScrolledListStaysUntilFourSecondsAfter() throws {
         let list = #"{ "type": "repeat", "of": "lyrics", "browse": true, "animate": false, "from": -1, "count": 3, "style": { "flex": 1 }, \#(Self.row) }"#
         let stage = try stage(list, at: 27)
