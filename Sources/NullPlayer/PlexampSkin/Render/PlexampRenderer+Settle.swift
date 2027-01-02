@@ -24,10 +24,13 @@ extension PlexampRenderer {
         effects.settleNames[ObjectIdentifier(n.node)] = names
         var parts: [PlexampSettleReading.Part] = []
         func add(_ m: PlexampSceneNode) {
+            bind(m)
             parts.append(.init(frame: m.frame, words: m.textWords, entry: m.entry, picture: m.node.type == "art" ? artImage(m).map(ObjectIdentifier.init) : nil))
             m.children.forEach(add)
         }
+        let enclosing = (machine.externals["item"], machine.externals["self"])
         add(n)
+        (machine.externals["item"], machine.externals["self"]) = enclosing
         let reading = PlexampSettleReading(values: names.map { machine[$0] }, parts: parts, cover: content.cover.map(ObjectIdentifier.init),
                                            artist: content.artistCover.map(ObjectIdentifier.init))
         let now = machine.inputs["realTime"].number
