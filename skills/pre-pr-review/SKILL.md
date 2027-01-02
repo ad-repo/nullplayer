@@ -108,8 +108,10 @@ are taken from `CHANGELOG.md`, so a feature missing there is missing from its re
    `## Unreleased`. An entry still uncommitted blocks that merge (Git refuses a merge over local
    `CHANGELOG.md` changes), so commit it first, merge, then move it under `## Unreleased`. Then add
    `## Unreleased` above that release if there is none, and move any entry already written under a
-   stale heading into it. Use another section only if the user names it. Say
-   what the user sees and where to find it, as the entries around it do, with the issue number.
+   stale heading into it. Group skin fixes under that family's `####` heading, and use another section
+   only if the user names it. Write one short sentence saying what the user can do or see now, with the
+   issue number: no lists of skins, no before-and-after, no detail the issue already has. If an entry
+   there already covers it, add the issue number to that entry instead.
 4. **Record it in the PR description**: the entry's wording, or that the user said none is needed.
 
 If a later fix, a CodeRabbit round's included, changes what the entry describes, update the entry in
